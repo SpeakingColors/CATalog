@@ -272,14 +272,6 @@
     },
     {
      "n": 32,
-     "name": "Window 100 %",
-     "tip": "Window size. Drag any edge or corner of the plugin to resize it; the shape stays the same. Double-click here for 100 %.",
-     "kind": "button",
-     "sec": "Window",
-     "fresh": true
-    },
-    {
-     "n": 33,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -287,7 +279,7 @@
      "fresh": true
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -295,7 +287,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -303,7 +295,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -311,7 +303,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -319,7 +311,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -327,7 +319,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -335,7 +327,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -590,14 +582,6 @@
     },
     {
      "n": 32,
-     "name": "Window 100 %",
-     "tip": "Window size. Drag any edge or corner of the plugin to resize it; the shape stays the same. Double-click here for 100 %.",
-     "kind": "button",
-     "sec": "Window",
-     "fresh": false
-    },
-    {
-     "n": 33,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -605,7 +589,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -613,7 +597,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -621,7 +605,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -629,7 +613,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -637,7 +621,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -645,7 +629,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -653,7 +637,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -779,7 +763,7 @@
      "fresh": false
     },
     {
-     "n": 34,
+     "n": 33,
      "name": "Open Splice",
      "tip": "Opens splice.com in a new tab. In the plugin it opens the Splice app if it is installed. You sign in there, never here.",
      "kind": "button",
@@ -787,7 +771,7 @@
      "fresh": true
     },
     {
-     "n": 35,
+     "n": 34,
      "name": "Choose Splice save folder",
      "tip": "Pick the folder Splice downloads into. Subfolders are included.",
      "kind": "button",
@@ -795,7 +779,7 @@
      "fresh": true
     },
     {
-     "n": 36,
+     "n": 35,
      "name": "Watch this folder",
      "tip": "Keep looking at that folder and import new files as they arrive.",
      "kind": "button",
@@ -803,7 +787,7 @@
      "fresh": true
     },
     {
-     "n": 37,
+     "n": 36,
      "name": "Check now",
      "tip": "Look at the folder now.",
      "kind": "button",
@@ -940,14 +924,6 @@
     },
     {
      "n": 32,
-     "name": "Window 100 %",
-     "tip": "Window size. Drag any edge or corner of the plugin to resize it; the shape stays the same. Double-click here for 100 %.",
-     "kind": "button",
-     "sec": "Window",
-     "fresh": false
-    },
-    {
-     "n": 33,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -955,7 +931,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -963,7 +939,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -971,7 +947,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -979,7 +955,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -987,7 +963,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -995,7 +971,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",
@@ -1003,7 +979,7 @@
      "fresh": false
     },
     {
-     "n": 33,
+     "n": 32,
      "name": "Resize",
      "tip": "Drag to resize the window. Every edge and corner works, and the shape stays the same.",
      "kind": "button",

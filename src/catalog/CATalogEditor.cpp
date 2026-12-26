@@ -2,6 +2,8 @@
 // and filters, the sample table, and the preview panel (waveform, spectrum, play, loop, auto-play, pitch, volume, tempo sync, level meter,
 // type, tags, favourite, rating, drag to the DAW). Fixed aspect ratio, resizable from every corner and edge, wood cheeks.
 // Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), the Settings button, Add files.
+#include "S87Ui.h"
+#include "BrandHead.h"
 #include "CATalog.h"
 #include <catui/CatLookAndFeel.h>
 #include <catui/RenderGate.h>
@@ -16,8 +18,8 @@ namespace {
 using juce::Colour; using juce::Graphics; using juce::String;
 const Colour kBg(0xff101114), kPanel(0xff15161a), kEdge(0xff2c2e35), kText(0xffe8e6e1), kDim(0xff8c909a), kGold(0xffffd100), kGreen(0xff5fe08c);
 constexpr int kCheek = 30, kContentW = 1140, kBaseW = kContentW + 2 * kCheek, kBaseH = 780, kBodyY = 40;
-juce::Font mono(float h, bool bold = false) { return juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain)); }
-juce::Font sans(float h, bool bold = false) { return juce::Font(juce::FontOptions(h, bold ? juce::Font::bold : juce::Font::plain)); }
+juce::Font mono(float h) { return s87::numbers(h); }
+juce::Font sans(float h, bool bold = false) { return s87::words(h, bold); }
 
 class Pill : public juce::Button
 {
@@ -135,8 +137,8 @@ public:
     void paint(Graphics& g) override
     {
         g.fillAll(Colour(0xff060608)); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
-        auto bar = [&](int y, float v) { const float db = juce::Decibels::gainToDecibels(v, -60.f); const float w = juce::jlimit(0.f, 1.f, (db + 60.f) / 60.f) * (float) (getWidth() - 24);
-            g.setColour(Colour(0xff15161a)); g.fillRect(4, y, getWidth() - 24, 8); g.setColour(db > -3.f ? Colour(0xffff6b6b) : (db > -12.f ? kGold : kGreen)); g.fillRect(4.f, (float) y, w, 8.f); };
+        auto bar = [&](int y, float v) { const float db = juce::Decibels::gainToDecibels(v, -60.f);
+            g.setColour(Colour(0xff15161a)); g.fillRect(4, y, getWidth() - 24, 8); s87::levelBar(g, { 4.f, (float) y, (float) (getWidth() - 24), 8.f }, db, -60.f, 0.f, true); };
         bar(5, l); bar(17, r); g.setColour(kDim); g.setFont(mono(9.f)); g.drawText("L", getWidth() - 14, 3, 10, 10, juce::Justification::right); g.drawText("R", getWidth() - 14, 15, 10, 10, juce::Justification::right);
     }
 };
@@ -318,7 +320,7 @@ private:
     };
     struct Item { String label, value; int count = 0, indent = 0; };
 
-    CATalogProcessor& proc; catui::CatLookAndFeel laf; juce::ComponentBoundsConstrainer constrainer; catui::RenderGate gate;
+    CATalogProcessor& proc; s87::SodaLook laf; juce::ComponentBoundsConstrainer constrainer; catui::RenderGate gate;
     struct Content : juce::Component { CATalogEditor& o; explicit Content(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintContent(g); } } content { *this };
     Pill guide { "Guide" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
     std::unique_ptr<Pill> tabs[3]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane; SplicePane splicePane;
@@ -418,7 +420,7 @@ private:
     void paintContent(Graphics& g)
     {
         g.fillAll(kBg);
-        catui::drawCatHead(g, { 22, 14, 60, 56 }, kText, kBg);
+        drawBrandHead(g, { 22, 12, 62, 62 });
         g.setColour(kText); g.setFont(sans(34.f, true)); g.drawText("CATALOG", 96, 8, 400, 46, juce::Justification::left);
         g.setColour(kGold); g.setFont(sans(14.f, true)); g.drawText("STUDIO 87", 98, 52, 200, 20, juce::Justification::left);
         g.setColour(kEdge); g.drawHorizontalLine(84, 14.f, 1126.f);
@@ -440,7 +442,7 @@ private:
         { auto* sm = selected(); const String note = !syncB.getToggleState() ? String() : (sm && sm->bpm > 0 ? "speed x" + String(proc.currentRate(), 2) : String("no BPM on this sample")); g.setColour(kDim); g.setFont(sans(11.f)); g.drawText(note, 874 + 126, 424, 126, 12, juce::Justification::left); }
         if (auto* s = selected())
         {
-            g.setColour(kGreen); g.setFont(mono(15.f, true)); g.drawText(String(s->name), 874, 104, 252, 20, juce::Justification::left, true);
+            g.setColour(kGreen); g.setFont(mono(15.f)); g.drawText(String(s->name), 874, 104, 252, 20, juce::Justification::left, true);
             const auto st = proc.library.stemsOf(*s); g.setColour(kDim); g.setFont(sans(12.f)); juce::String t;
             if (st.empty()) t = "Stems: none found next to this file."; else { t = "Stems found: "; for (auto& x : st) t << x.kind << " "; t << "(Stems tab)"; }
             g.drawFittedText(t, 874, 676, 252, 28, juce::Justification::topLeft, 2);
@@ -448,7 +450,7 @@ private:
             lab("TAGS ON THIS SAMPLE", 874, 488);
             for (int i = 0; i < 5; ++i) { juce::Path sp; sp.addStar({ (float) (874 + 138 + i * 22 + 10), 609.f }, 5, 4.f, 9.f); if (i < s->rating) { g.setColour(kGold); g.fillPath(sp); } else { g.setColour(kEdge); g.strokePath(sp, juce::PathStrokeType(1.f)); } }
         }
-        g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("STUDIO 87 | CATALOG | hover a control for help", 14, 722, 700, 16, juce::Justification::left);
+        g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("Hover a control for help", 14, 722, 700, 16, juce::Justification::left);
     }
     void mouseUp(const juce::MouseEvent& e) override
     {
