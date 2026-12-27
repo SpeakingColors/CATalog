@@ -247,7 +247,7 @@ public:
         for (auto* cb : { &genreBox, &keyBox, &sortBox }) cb->onChange = [this] { refresh(); };
         favOnly.onClick = [this] { refresh(); };
         typeBox.setTooltip("Fix the type of the selected sample. Your choice is kept in the library file and wins over the guess.");
-        typeBox.onChange = [this] { if (auto* s = selected()) { catalog::Library::setType(*s, typeBox.getSelectedId() > 1 ? typeBox.getText().toStdString() : std::string()); proc.saveMeta(); juce::MessageManager::callAsync([sp = juce::Component::SafePointer<CATalogEditor>(this)] { if (sp != nullptr) sp->refresh(); }); } };
+        typeBox.onChange = [this] { if (auto* s = selected()) { catalog::Library::setType(*s, typeBox.getSelectedId() > 1 ? typeBox.getText().toStdString() : std::string()); proc.saveMeta(); refreshSoon(); } };
         importB.setTooltip("Adds a folder and everything in its subfolders. You can add as many as you like.");
         playB.setTooltip(CATalogProcessor::isEffect ? "Play the selected sample from the start, on top of the sound of this track." : "Play the selected sample from the start. The keys of your keyboard play it too: C3 (note 60) is the original pitch."); loopB.setTooltip("Repeat the sample while it plays.");
         favB.setTooltip("Mark as favourite (double click a row does the same)."); dragPad.setTooltip("Drag the selected sample onto a track in your DAW.");
@@ -331,6 +331,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
     static constexpr int colName = 32, colType = 236, colGenre = 296, colBpm = 358, colKey = 400, colLen = 440, colTags = 496, cx0 = 258;
 
+    void refreshSoon() { juce::Component::SafePointer<CATalogEditor> sp(this); juce::MessageManager::callAsync([sp] { if (sp != nullptr) sp->refresh(); }); }      // not from inside the menu's own callback
     float scale() const { return (float) getWidth() / (float) kBaseW; }
     catalog::Sample* selected() { return selRel.isEmpty() ? nullptr : proc.library.byRel(selRel.toStdString()); }
     void pick(const String& title, std::function<void(const juce::File&)> done)
