@@ -55,7 +55,7 @@ struct Setup
     File remover() const { return appDir().getChildFile("Remove " + name()); }
     File desktop() const { return dataHome().getChildFile("applications/studio87-" + slug() + ".desktop"); }
     File icon() const { return dataHome().getChildFile("icons/hicolor/256x256/apps/studio87-" + slug() + ".png"); }
-    File presets() const { return home().getChildFile(".config/Studio 87").getChildFile(name()); }
+    File presets() const { return home().getChildFile(name() == "CATalog" ? ".config/Studio87" : ".config/Studio 87").getChildFile(name()); }      // CATalog keeps its tags in a folder without the space
 
     bool installed() const { return bundle().exists() || appDir().exists() || flatpakExtensionInstalled(); }
     String installedVersion() const

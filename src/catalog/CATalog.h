@@ -1,27 +1,35 @@
-// CATalog: the app / plugin. The library model is in src/core. The audio side is only the audition player; the editor is a plain
-// editor is in CATalogEditor.cpp (cat-ui window from docs/mockup/catalog.html).
+// CATalog: the app / plugin. The library model is in src/core, the preview player in Player.h, the window in CATalogEditor.cpp
+// (cat-ui window from docs/mockup/catalog.html).
+//
+// Built twice: "CATalog" is an instrument (own track, keys play the selected sample), "CATalog FX" is an effect (the track or master
+// goes through untouched and the preview is added on top). Rules that keep it a good guest in a DAW:
+//  - loading the plugin reads one small settings file, never your sample folders. Folders are read when the window opens, in the background;
+//  - analysis and folder watching run in the background too, and only while the window is open;
+//  - the audio thread never touches the disk.
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../core/Library.h"
-#include <memory>
-#include <array>
-#include <atomic>
+#include "Player.h"
+#ifndef CATALOG_FX
+ #define CATALOG_FX 0
+#endif
 
 class CATalogProcessor : public juce::AudioProcessor
 {
 public:
+    static constexpr bool isEffect = CATALOG_FX != 0;
     CATalogProcessor();
     ~CATalogProcessor() override;
-    const juce::String getName() const override { return "CATalog"; }
+    const juce::String getName() const override { return isEffect ? "CATalog FX" : "CATalog"; }
     void prepareToPlay(double sampleRate, int maxBlock) override;
-    void releaseResources() override { resampler.releaseResources(); transport.releaseResources(); }
-    bool isBusesLayoutSupported(const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    void releaseResources() override {}
+    bool isBusesLayoutSupported(const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() && (! isEffect || l.getMainInputChannelSet() == juce::AudioChannelSet::stereo()); }
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return ! isEffect; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
     int getNumPrograms() override { return 1; }
@@ -32,42 +40,48 @@ public:
     void getStateInformation(juce::MemoryBlock&) override;
     void setStateInformation(const void*, int) override;
 
-    // message thread
-    int scanFolder(const juce::File& dir);                 // replaces the library with this folder (and all its subfolders)
-    int importFolder(const juce::File& dir);               // adds a folder and all its subfolders; returns new samples
-    void setWatchFolder(const juce::File& dir);            // e.g. the folder Splice saves into; polled by pollWatch()
-    bool pollWatch();                                      // true if the folder changed and the library was refreshed
-    int analysePending(int maxFiles = 40);                 // decodes and analyses samples not yet analysed (any format JUCE can read)
+    // ----- library, message thread only -----
+    void open();                                           // the window opened: read the folders you added (in the background)
+    bool poll();                                           // called by the window's timer: takes over finished background work; true = the library changed
+    void importFolder(const juce::File& dir);              // adds a folder and all its subfolders (in the background)
+    void setWatchFolder(const juce::File& dir);            // e.g. the folder Splice saves into; looked at every 5 seconds while the window is open
+    void checkWatchNow() { nextWatch = 0; }
+    bool scanning() const { return scans.load() > 0; }     // folders are being read
     bool openSplice() const;                               // opens the Splice desktop app if installed; never handles a login
-    void saveSettings() const;
-    void audition(const catalog::Sample& s);
-    void stopAudition() { transport.stop(); }
-    void setAuditionLoop(bool b) { loopAudition = b; if (source) source->setLooping(b); }
-    bool auditionPlaying() const { return transport.isPlaying(); }
-    double auditionSeconds() const { return transport.getCurrentPosition(); }
-    void replayAudition() { transport.setPosition(0.0); transport.start(); }
+    void saveMeta();
+    catalog::Library library; juce::File watchFolder;
+
+    // ----- preview -----
+    void select(const catalog::Sample& s, bool play);      // loads the sample in the background, then plays it if asked
+    void replay() { player.replay(); }
+    void setAuditionLoop(bool b) { player.loop = b; } bool auditionLoop() const { return player.loop; }
+    bool auditionPlaying() const { return player.playing; }
+    double auditionSeconds() const { return player.seconds; }
+    ClipPtr takeLoaded(juce::String& path);                // the sample that finished loading since the last call (null clip = it cannot be read)
+    bool loadFinished() const { return loadedNew.load(); }
     // preview controls (any thread). Pitch and tempo sync work like tape: speed and pitch move together.
-    void setPitchSemitones(float s) { pitchSt = s; }
-    void setVolumeDb(float d) { volDb = d; }
-    void setSync(bool b) { syncOn = b; }
-    void setHostBpm(double b) { hostBpm = (float) b; }
-    void setSampleBpm(double b) { sampleBpm = (float) b; }
+    std::atomic<float> pitchSt { 0.f }, volDb { 0.f }, hostBpm { 128.f }, sampleBpm { 0.f }; std::atomic<bool> syncOn { false }, autoPlay { true };
     double hostBpmSeen() const { return seenBpm.load(); }          // tempo reported by the host, 0 if none
     float levelL() const { return peakL.load(); } float levelR() const { return peakR.load(); }
-    void copyRecent(float* dst, int n) const;                       // last n output samples (mono), for the spectrum
+    void copyRecent(float* dst, int n) const;                       // last n preview samples (mono), for the spectrum
     double currentRate() const { return rate.load(); }
-    void saveMeta() const;
-    catalog::Library library;
-    juce::File libraryFolder, watchFolder; std::string watchSig;
 
 private:
-    juce::File metaFile() const; juce::File settingsFile() const; void loadSettings();
-    bool loopAudition = false;
-    juce::ResamplingAudioSource resampler { &transport, false, 2 };
-    std::atomic<float> pitchSt { 0.f }, volDb { 0.f }, hostBpm { 128.f }, sampleBpm { 0.f }, peakL { 0.f }, peakR { 0.f }; std::atomic<bool> syncOn { false };
-    std::atomic<double> seenBpm { 0.0 }, rate { 1.0 };
+    struct Heard { std::string rel; catalog::AudioInfo info; };
+    static juce::File dataFile(const char* name);
+    void addRoot(const juce::File&); void readSettings(); void saveSettings() const; void scan(bool lookAgain); void analyseSome();
+    std::unique_ptr<juce::AudioFormatReader> reader(const juce::File& f) { return std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(f)); }
+
+    juce::AudioFormatManager formats; Player player; juce::AudioBuffer<float> mix;
+    std::vector<std::string> wanted;                                // every folder you added, also those on a drive that is not plugged in now
+    bool opened = false, heardUnsaved = false; juce::int64 nextWatch = 0, nextShared = 0, nextHeardSave = 0; juce::String metaStamp, settingsStamp;
+    std::string watchSig;
+    std::atomic<bool> quit { false }, analysing { false }, watching { false }; std::atomic<int> scans { 0 }, loadId { 0 };
+    std::mutex results; std::unique_ptr<catalog::Library> scanned; std::vector<Heard> heard; std::string newSig; bool sigReady = false; ClipPtr loaded; juce::String loadedPath; std::atomic<bool> loadedNew { false };
+    juce::StringArray fromProject; std::atomic<bool> projectFolder { false };
+    std::atomic<float> peakL { 0.f }, peakR { 0.f }; std::atomic<double> seenBpm { 0.0 }, rate { 1.0 };
     float lastGain = -1.f;   // audio thread only: gain at the end of the previous block (negative = not set yet)
     static constexpr int ringSize = 4096; std::array<std::atomic<float>, ringSize> ring {}; std::atomic<int> ringPos { 0 };
-    juce::AudioFormatManager formats; juce::AudioTransportSource transport; std::unique_ptr<juce::AudioFormatReaderSource> source;
+    std::unique_ptr<juce::ThreadPool> worker, loader;               // made when the window opens; last members, so they end first
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CATalogProcessor)
 };

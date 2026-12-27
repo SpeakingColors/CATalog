@@ -1,3 +1,4 @@
+#include <ctime>
 // Core tests for CATalog. Pure C++, no JUCE. A small library of empty files is built in a temp folder.
 #include "../src/core/Library.h"
 #include <cstdio>
@@ -145,7 +146,21 @@ static void testAnalysis() {
     Audio au; CHECK(!readWav((r / "broken.wav").string(), au) && !readWav((r / "missing.wav").string(), au), "bad and missing wav refused");
     fs::remove_all(r);
 }
+static void testBigAndAway() {
+    const fs::path r = fs::temp_directory_path() / "cat_away", m = fs::temp_directory_path() / "cat_away.txt", h = fs::temp_directory_path() / "cat_heard.txt"; fs::remove_all(r); fs::remove(m); fs::remove(h);
+    writeWav(r / "A" / "one.wav", kickSig(44100), 44100); writeWav(r / "B" / "deux \xC3\xA9t\xC3\xA9.wav", kickSig(44100), 44100);
+    Library L; L.importFolder((r / "A").string()); L.importFolder((r / "B").string()); auto* e = L.byRel("B/deux \xC3\xA9t\xC3\xA9.wav"); CHECK(e != nullptr, "accents in a file name"); if (!e) return;
+    e->fav = true; L.byRel("A/one.wav")->rating = 4; for (auto& s : L.samples) L.analyseFile(s); CHECK(L.saveMeta(m.string()) && L.saveAnalysis(h.string()), "saved");
+    Library N; N.importFolder((r / "A").string()); N.loadMeta(m.string()); CHECK(N.loadAnalysis(h.string()) == 1 && N.samples[0].analysed && N.samples[0].duration > 0, "analysis is remembered"); N.saveMeta(m.string()); N.saveAnalysis(h.string());   // folder B is unplugged
+    Library B; B.importFolder((r / "A").string()); B.importFolder((r / "B").string()); B.loadMeta(m.string()); CHECK(B.byRel("B/deux \xC3\xA9t\xC3\xA9.wav")->fav && B.byRel("A/one.wav")->rating == 4, "tags of an unplugged folder survive"); CHECK(B.loadAnalysis(h.string()) == 2, "analysis too");
+    Library C; C.importFolder((r / "A").string()); L.byRel("A/one.wav")->rating = 2; C.keepEditsFrom(L); CHECK(C.byRel("A/one.wav")->rating == 2, "an edit made during a scan is kept");
+    std::atomic<bool> stop { true }; Library S; S.stop = &stop; CHECK(S.importFolder(r.string()) == 0, "a scan can be stopped");
+    Library big; big.samples.resize(60000); for (size_t i = 0; i < big.samples.size(); ++i) { big.samples[i].rel = "pack/folder/sample number " + std::to_string(i) + ".wav"; big.samples[i].tags = { "pack" }; } big.saveMeta(m.string());
+    const auto t0 = std::clock(); CHECK(big.loadMeta(m.string()) == 60000, "60000 samples"); const double sec = double(std::clock() - t0) / CLOCKS_PER_SEC; CHECK(sec < 2.0, "60000 samples read in %.2f s", sec);
+    fs::remove_all(r); fs::remove(m); fs::remove(h);
+}
 int main() {
+    testBigAndAway();
     testWords(); testImport(); testStems(); testAnalysis();
     testGuess(); testNatural(); testScanAndQuery();
     if (fails) { std::printf("%d FAILED\n", fails); return 1; }

@@ -51,9 +51,10 @@ jobs:
         run: |
           mkdir -p stage/vst3
           # MSBuild also makes an empty Debug folder of the same name: take the Release one and make sure the plugin itself is in it
-          v=$(ls -d build/*_artefacts/Release/VST3/"$PRODUCT.vst3"); echo "VST3: $v"
-          cp -r "$v"/. "stage/vst3/"
-          f="stage/vst3/Contents/x86_64-win/$PRODUCT.vst3"; [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1000000 ] || { echo "::error::the plugin file is missing from the installer folder"; exit 1; }
+          for n in "$PRODUCT" "$PRODUCT FX"; do
+            v=$(ls -d build/*_artefacts/Release/VST3/"$n.vst3"); echo "VST3: $v"; cp -r "$v" stage/vst3/
+            f="stage/vst3/$n.vst3/Contents/x86_64-win/$n.vst3"; [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 1000000 ] || { echo "::error::$n is missing from the installer folder"; exit 1; }
+          done
           exe=$(ls build/*_artefacts/Release/Standalone/*.exe | head -1); echo "EXE: $exe"
           cp "$exe" "stage/$PRODUCT.exe"
           cp manual/*.pdf "stage/$NAME-manual.pdf"
@@ -67,13 +68,12 @@ jobs:
         timeout-minutes: 15
         run: |
           MSYS2_ARG_CONV_EXCL='*' "Output/$NAME-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          p="/c/Program Files/Common Files/VST3/$PRODUCT.vst3"; find "$p" -type f
-          [ -f "$p/Contents/x86_64-win/$PRODUCT.vst3" ] || { echo "::error::the installer did not install the plugin"; exit 1; }
+          for n in "$PRODUCT" "$PRODUCT FX"; do p="/c/Program Files/Common Files/VST3/$n.vst3"; find "$p" -type f; [ -f "$p/Contents/x86_64-win/$n.vst3" ] || { echo "::error::the installer did not install $n"; exit 1; }; done
           curl -fsSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
           echo "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab  pv.zip" | sha256sum -c -
           7z x -y pv.zip > /dev/null
-          set +e; ./pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 120000 --validate "C:\\Program Files\\Common Files\\VST3\\$PRODUCT.vst3" 2>&1 | tee pv.log; code=${PIPESTATUS[0]}
-          tail -n 4 pv.log | while IFS= read -r l; do echo "::notice::${l:0:300}"; done; exit "$code"
+          set +e; bad=0; for n in "$PRODUCT" "$PRODUCT FX"; do ./pluginval.exe --strictness-level 5 --validate-in-process --skip-gui-tests --timeout-ms 120000 --validate "C:\\Program Files\\Common Files\\VST3\\$n.vst3" 2>&1 | tee pv.log; code=${PIPESTATUS[0]}; [ "$code" = 0 ] || bad=1
+          tail -n 4 pv.log | while IFS= read -r l; do echo "::notice::$n: ${l:0:300}"; done; done; exit "$bad"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows
@@ -97,12 +97,11 @@ jobs:
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; case "$ver" in [0-9]*) ;; *) ver=0.0.1;; esac
           id="io.github.speakingcolors.$(echo "$NAME" | tr 'A-Z' 'a-z')"
-          v=$(ls -d build/*_artefacts/Release/VST3/"$PRODUCT.vst3"); a=$(ls -d build/*_artefacts/Release/Standalone/*.app | head -1)
-          echo "VST3: $v  APP: $a"
+          a=$(ls -d build/*_artefacts/Release/Standalone/*.app | head -1); echo "APP: $a"
           mkdir -p root/vst3 root/app root/doc
           osacompile -o "root/app/Uninstall $PRODUCT.app" packaging/macos-uninstall.applescript
-          cp -R "$v" root/vst3/; cp -R "$a" root/app/; cp manual/*.pdf "root/doc/$NAME-manual.pdf"
-          codesign --force --deep -s - "root/vst3/$(basename "$v")"; codesign --force --deep -s - "root/app/$(basename "$a")"
+          for n in "$PRODUCT" "$PRODUCT FX"; do cp -R build/*_artefacts/Release/VST3/"$n.vst3" root/vst3/; [ -d "root/vst3/$n.vst3" ] || { echo "missing $n"; exit 1; }; done; cp -R "$a" root/app/; cp manual/*.pdf "root/doc/$NAME-manual.pdf"
+          for b in root/vst3/*.vst3; do codesign --force --deep -s - "$b"; done; codesign --force --deep -s - "root/app/$(basename "$a")"
           pkgbuild --root root/vst3 --identifier "$id.vst3" --version "$ver" --install-location "/Library/Audio/Plug-Ins/VST3" vst3.pkg
           pkgbuild --root root/app --identifier "$id.app" --version "$ver" --install-location "/Applications" app.pkg
           pkgbuild --root root/doc --identifier "$id.doc" --version "$ver" --install-location "/Library/Application Support/Studio 87/$PRODUCT" doc.pkg
@@ -122,8 +121,8 @@ jobs:
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; case "$ver" in [0-9]*.[0-9]*.[0-9]*) sed -i.bak -E "s/^(project\([A-Za-z0-9_]+ VERSION )[0-9.]+/\1$ver/" CMakeLists.txt; rm -f CMakeLists.txt.bak;; esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 4
-          v=$(ls -d build/*_artefacts/Release/VST3/"$PRODUCT.vst3" | head -1); echo "VST3: $v"
-          mkdir -p out && tar -C "$(dirname "$v")" -czf "out/$NAME-linux-vst3.tar.gz" "$(basename "$v")"
+          mkdir -p tarroot out; for n in "$PRODUCT" "$PRODUCT FX"; do cp -r build/*_artefacts/Release/VST3/"$n.vst3" tarroot/; [ -d "tarroot/$n.vst3" ] || { echo "missing $n"; exit 1; }; done
+          tar -C tarroot -czf "out/$NAME-linux-vst3.tar.gz" "$PRODUCT.vst3" "$PRODUCT FX.vst3"
           mkdir -p app && cp "$(find build -path '*Standalone*' -type f -name "$PRODUCT" | head -1)" app/app
           cmake -S packaging/linux-setup -B build-setup -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$PWD/build/_deps/juce-src"
           cmake --build build-setup --parallel 4
@@ -182,7 +181,7 @@ jobs:
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || ver=$(sed -nE 's/^project\([A-Za-z0-9_]+ VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
           mkdir -p v out; tar -C v -xzf parts/linux-native/*.tar.gz
           python3 tools/make_linux_setup.py parts/linux-setup-parts/stub "out/$NAME-Setup" --name "$PRODUCT" --version "$ver" --comment "Sample manager" \
-            --vst3 v/*.vst3 --app parts/linux-setup-parts/app --manual parts/manual/*.pdf --icon packaging/icon/catalog-256.png \
+            --vst3 "v/$PRODUCT.vst3" --also "v/$PRODUCT FX.vst3" --app parts/linux-setup-parts/app --manual parts/manual/*.pdf --icon packaging/icon/catalog-256.png \
             --flatpak parts/flatpak-25.08/*.flatpak --flatpak-id "org.freedesktop.LinuxAudio.Plugins.$NAME" --flatpak-runtime 25.08
       - name: Install, update and remove on Fedora (what Bazzite is built on), and a double click in KDE
         run: docker run --rm -v "$PWD:/w:ro" -e NAME -e PRODUCT fedora:latest sh /w/packaging/linux-setup/check-fedora.sh

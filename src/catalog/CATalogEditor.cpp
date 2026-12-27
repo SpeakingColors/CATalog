@@ -65,11 +65,11 @@ private:
 class WaveView : public juce::Component
 {
 public:
-    std::vector<float> peaks; double seconds = 0, pos = -1;
+    std::vector<float> peaks; double seconds = 0, pos = -1; String message { "Select a sample" };
     void paint(Graphics& g) override
     {
         g.fillAll(Colour(0xff060608)); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
-        if (peaks.empty()) { g.setColour(kDim); g.setFont(sans(13.f)); g.drawText("Select a sample", getLocalBounds(), juce::Justification::centred); return; }
+        if (peaks.empty()) { g.setColour(kDim); g.setFont(sans(13.f)); g.drawText(message, getLocalBounds(), juce::Justification::centred); return; }
         const float mid = getHeight() * 0.5f, amp = getHeight() * 0.5f - 4; const int n = (int) peaks.size(), w = getWidth() - 2;
         g.setColour(kGreen);
         for (int x = 0; x < w; ++x) { const float h = std::max(1.f, std::min(1.f, peaks[(size_t) (x * n / w)]) * amp); g.fillRect((float) x + 1, mid - h, 1.f, 2 * h); }
@@ -200,7 +200,7 @@ public:
 };
 
 
-class CATalogEditor : public juce::AudioProcessorEditor, private juce::ListBoxModel, private juce::TextEditor::Listener
+class CATalogEditor : public juce::AudioProcessorEditor, private juce::ListBoxModel, private juce::TextEditor::Listener, private juce::Timer
 {
 public:
     explicit CATalogEditor(CATalogProcessor& p) : AudioProcessorEditor(p), proc(p), gate(*this)
@@ -215,20 +215,20 @@ public:
         c.addAndMakeVisible(spectrum); c.addAndMakeVisible(level); c.addAndMakeVisible(stemsPane); c.addAndMakeVisible(splicePane);
         spectrum.source = [this](float* d, int n) { proc.copyRecent(d, n); }; spectrum.setTooltip("What is playing right now: frequency from 30 Hz to 16 kHz, level in dB.");
         level.setTooltip("Output level, left and right.");
-        pitchS.setRange(-12.0, 12.0, 1.0); pitchS.setValue(0.0); pitchS.setDoubleClickReturnValue(true, 0.0); pitchS.setTooltip("Pitch in semitones. Like tape: the sample also gets faster or slower.");
-        volS.setRange(-24.0, 6.0, 0.1); volS.setValue(0.0); volS.setDoubleClickReturnValue(true, 0.0); volS.setTooltip("Preview volume in dB. Only for listening: it does not change the file you drag out.");
-        bpmS.setRange(60.0, 200.0, 0.1); bpmS.setValue(128.0); bpmS.setDoubleClickReturnValue(true, 128.0); bpmS.setTooltip("Tempo to sync to. Follows the host tempo (plugin) until you turn this knob; double click to reset.");
-        pitchS.onValueChange = [this] { proc.setPitchSemitones((float) pitchS.getValue()); body.repaint(); };
-        volS.onValueChange = [this] { proc.setVolumeDb((float) volS.getValue()); body.repaint(); };
-        bpmS.onValueChange = [this] { proc.setHostBpm(bpmS.getValue()); if (!settingBpmFromHost) bpmTouched = true; body.repaint(); };
-        syncB.setClickingTogglesState(true); autoB.setClickingTogglesState(true); autoB.setToggleState(true, juce::dontSendNotification);
+        pitchS.setRange(-12.0, 12.0, 1.0); pitchS.setValue(proc.pitchSt.load()); pitchS.setDoubleClickReturnValue(true, 0.0); pitchS.setTooltip("Pitch in semitones. Like tape: the sample also gets faster or slower.");
+        volS.setRange(-24.0, 6.0, 0.1); volS.setValue(proc.volDb.load()); volS.setDoubleClickReturnValue(true, 0.0); volS.setTooltip("Preview volume in dB. Only for listening: it does not change the file you drag out.");
+        bpmS.setRange(60.0, 200.0, 0.1); bpmS.setValue(proc.hostBpm.load()); bpmS.setDoubleClickReturnValue(true, 128.0); bpmS.setTooltip("Tempo to sync to. Follows the host tempo (plugin) until you turn this knob; double click to reset.");
+        pitchS.onValueChange = [this] { proc.pitchSt = (float) pitchS.getValue(); body.repaint(); };
+        volS.onValueChange = [this] { proc.volDb = (float) volS.getValue(); body.repaint(); };
+        bpmS.onValueChange = [this] { proc.hostBpm = (float) bpmS.getValue(); if (!settingBpmFromHost) bpmTouched = true; body.repaint(); };
+        syncB.setClickingTogglesState(true); autoB.setClickingTogglesState(true); autoB.setToggleState(proc.autoPlay, juce::dontSendNotification); syncB.setToggleState(proc.syncOn, juce::dontSendNotification); loopB.setToggleState(proc.auditionLoop(), juce::dontSendNotification);
         syncB.setTooltip("Play the sample at the tempo on the knob (needs a BPM on the sample). Speed and pitch move together.");
         autoB.setTooltip("Play a sample as soon as you select it.");
-        syncB.onClick = [this] { proc.setSync(syncB.getToggleState()); body.repaint(); };
-        stemsPane.onPlay = [this](const String& rel) { if (auto* s = proc.library.byRel(rel.toStdString())) { proc.setSampleBpm(s->bpm); proc.audition(*s); } };
+        syncB.onClick = [this] { proc.syncOn = syncB.getToggleState(); body.repaint(); }; autoB.onClick = [this] { proc.autoPlay = autoB.getToggleState(); };
+        stemsPane.onPlay = [this](const String& rel) { if (auto* s = proc.library.byRel(rel.toStdString())) { proc.sampleBpm = (float) s->bpm; stemPlaying = true; proc.select(*s, true); } };
         splicePane.openB.onClick = [this] { proc.openSplice(); };
-        splicePane.chooseB.onClick = [this] { pick("Pick the folder Splice saves into", [this](const juce::File& f) { proc.setWatchFolder(f); proc.analysePending(); refresh(); }); };
-        splicePane.checkB.onClick = [this] { proc.pollWatch(); proc.analysePending(); refresh(); };
+        splicePane.chooseB.onClick = [this] { pick("Pick the folder Splice saves into", [this](const juce::File& f) { proc.setWatchFolder(f); refresh(); }); };
+        splicePane.checkB.onClick = [this] { proc.checkWatchNow(); };
         splicePane.openB.setTooltip("Opens the Splice app (or splice.com). You sign in and download there."); splicePane.chooseB.setTooltip("Choose the folder Splice saves your downloads into. CATalog watches it and picks up new files. There is no Splice login here: Splice has no public API.");
         splicePane.checkB.setTooltip("Look at the folder now instead of waiting for the next automatic check.");
         for (auto* l : { &folderList, &tagList, &table }) c.addAndMakeVisible(*l);
@@ -249,10 +249,10 @@ public:
         typeBox.setTooltip("Fix the type of the selected sample. Your choice is kept in the library file and wins over the guess.");
         typeBox.onChange = [this] { if (auto* s = selected()) { catalog::Library::setType(*s, typeBox.getSelectedId() > 1 ? typeBox.getText().toStdString() : std::string()); proc.saveMeta(); juce::MessageManager::callAsync([sp = juce::Component::SafePointer<CATalogEditor>(this)] { if (sp != nullptr) sp->refresh(); }); } };
         importB.setTooltip("Adds a folder and everything in its subfolders. You can add as many as you like.");
-        playB.setTooltip("Play the selected sample from the start."); loopB.setTooltip("Repeat the sample while it plays.");
+        playB.setTooltip(CATalogProcessor::isEffect ? "Play the selected sample from the start, on top of the sound of this track." : "Play the selected sample from the start. The keys of your keyboard play it too: C3 (note 60) is the original pitch."); loopB.setTooltip("Repeat the sample while it plays.");
         favB.setTooltip("Mark as favourite (double click a row does the same)."); dragPad.setTooltip("Drag the selected sample onto a track in your DAW.");
-        importB.onClick = [this] { pick("Pick a sample folder (subfolders are included)", [this](const juce::File& f) { proc.importFolder(f); proc.analysePending(); refresh(); }); };
-        playB.onClick = [this] { if (auto* s = selected()) { proc.setSampleBpm(s->bpm); proc.audition(*s); } };
+        importB.onClick = [this] { pick("Pick a sample folder (subfolders are included)", [this](const juce::File& f) { proc.importFolder(f); refresh(); }); };
+        playB.onClick = [this] { if (auto* s = selected()) { proc.sampleBpm = (float) s->bpm; if (stemPlaying) { stemPlaying = false; proc.select(*s, true); } else proc.replay(); } };
         loopB.onClick = [this] { proc.setAuditionLoop(loopB.getToggleState()); };
         favB.onClick = [this] { if (auto* s = selected()) { s->fav = !s->fav; proc.saveMeta(); refresh(); } };
         guide.onClick = [] { juce::URL("https://github.com/SpeakingColors/CATalog/blob/main/docs/CATalog-manual.pdf").launchInDefaultBrowser(); };
@@ -265,10 +265,10 @@ public:
         gate.onFrame = [this] { tick(); }; gate.start(20);
         if (const char* f = std::getenv("CAT_TOUR_LOAD"))   // documentation tool for the screenshots, never set for users
             juce::Timer::callAfterDelay(1200, [sp = juce::Component::SafePointer<CATalogEditor>(this), path = String(f)] {
-                if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); while (sp->proc.analysePending(200) > 0) {} sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); });
-        refresh(); setTab(0);
+                if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
+        proc.open(); startTimerHz(15); refresh(); setTab(0);
     }
-    ~CATalogEditor() override { setLookAndFeel(nullptr); }
+    ~CATalogEditor() override { stopTimer(); setLookAndFeel(nullptr); }
     void paint(Graphics& g) override { g.fillAll(kBg); catui::drawWoodCheeks(g, getLocalBounds(), juce::roundToInt(kCheek * scale())); }
     void resized() override { const float s = scale(); content.setBounds(juce::roundToInt(kCheek * s), 0, kContentW, kBaseH); content.setTransform(juce::AffineTransform::scale(s)); layout(); }
     void mouseDoubleClick(const juce::MouseEvent& e) override { const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * scale() || p.x > getWidth() - kCheek * scale()) setSize(kBaseW, kBaseH); }
@@ -295,7 +295,7 @@ public:
     void listBoxItemDoubleClicked(int row, const juce::MouseEvent&) override { if (row >= 0 && row < (int) rows.size()) { auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); } } }
     void selectedRowsChanged(int row) override
     {
-        if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.setSampleBpm(rows[(size_t) row]->bpm); if (autoB.getToggleState()) proc.audition(*rows[(size_t) row]); loadWave(*rows[(size_t) row]); updateSelection(); updatePanes(); content.repaint();
+        if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
     }
     void textEditorTextChanged(juce::TextEditor&) override { refresh(); }
 
@@ -328,7 +328,7 @@ private:
     juce::ListBox folderList, tagList, table; ListModel folderModel, tagModel; juce::TextEditor search, addTag; juce::ComboBox genreBox, keyBox, sortBox, typeBox;
     ChipBar typeChips, selTags; WaveView wave; DragPad dragPad;
     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
-    std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1;
+    std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
     static constexpr int colName = 32, colType = 236, colGenre = 296, colBpm = 358, colKey = 400, colLen = 440, colTags = 496, cx0 = 258;
 
     float scale() const { return (float) getWidth() / (float) kBaseW; }
@@ -363,27 +363,31 @@ private:
     }
     void updatePanes()
     {
-        auto* s = selected(); stemsPane.title = s ? String(s->name) : String(); stemsPane.found.clear();
-        if (s) for (auto& st : proc.library.stemsOf(*s)) { auto* o = proc.library.byRel(st.rel); stemsPane.found.push_back({ String(st.kind), o ? juce::File(String(o->path)).getFileName() : String(st.rel), String(st.rel) }); }
+        auto* s = selected(); stems.clear(); if (s) stems = proc.library.stemsOf(*s); stemsPane.title = s ? String(s->name) : String(); stemsPane.found.clear();
+        if (s) for (auto& st : stems) { auto* o = proc.library.byRel(st.rel); stemsPane.found.push_back({ String(st.kind), o ? juce::File(String(o->path)).getFileName() : String(st.rel), String(st.rel) }); }
         stemsPane.repaint();
         splicePane.status = proc.watchFolder.isDirectory() ? "Watching: " + proc.watchFolder.getFullPathName() : String("No Splice save folder chosen yet.");
         splicePane.names.clear(); if (proc.watchFolder.isDirectory()) { const auto wf = proc.watchFolder.getFullPathName().toStdString(); for (auto& sm : proc.library.samples) if (sm.path.compare(0, wf.size(), wf) == 0) splicePane.names.push_back(String(sm.rel)); std::sort(splicePane.names.begin(), splicePane.names.end()); }
         splicePane.repaint();
     }
-    void tick()
+    void timerCallback() override      // library and waveform: also while another window is in front
     {
-        bool changed = proc.pollWatch(); if (proc.analysePending(6) > 0) changed = true; if (changed) refresh();
+        // Results of the background work come in here. While a big library is being analysed the list is redrawn about once a second, not at every file.
+        if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+        if (proc.loadFinished()) { String path; const auto c = proc.takeLoaded(path); if (auto* sel = selected()) if (path == String(sel->path)) showWave(c.get()); }
+    }
+    void tick()                        // meters and lights: only while you can see them
+    {
         const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
         if (!bpmTouched && proc.hostBpmSeen() >= 40.0 && std::fabs(bpmS.getValue() - proc.hostBpmSeen()) > 0.05) { settingBpmFromHost = true; bpmS.setValue(proc.hostBpmSeen(), juce::sendNotificationSync); settingBpmFromHost = false; }
         level.l = proc.levelL(); level.r = proc.levelR(); level.repaint(); const double fsr = proc.getSampleRate(); spectrum.fs = fsr > 0 ? fsr : 44100.0; spectrum.tickUpdate();
     }
-    void loadWave(const catalog::Sample& s)
+    void showWave(const Clip* c)
     {
-        wave.peaks.assign(512, 0.f); wave.seconds = s.duration; juce::AudioFormatManager fm; fm.registerBasicFormats();
-        std::unique_ptr<juce::AudioFormatReader> r(fm.createReaderFor(juce::File(String(s.path)))); if (r == nullptr || r->lengthInSamples <= 0) { wave.peaks.clear(); return; }
-        const int n = (int) std::min<juce::int64>(r->lengthInSamples, (juce::int64) (r->sampleRate * 60.0)); juce::AudioBuffer<float> b((int) r->numChannels, n); r->read(&b, 0, n, 0, true, true);
-        wave.seconds = (double) r->lengthInSamples / r->sampleRate; const int bins = (int) wave.peaks.size();
-        for (int i = 0; i < bins; ++i) { const int a = (int) ((juce::int64) n * i / bins), e = std::max(a + 1, (int) ((juce::int64) n * (i + 1) / bins)); float m = 0.f; for (int c = 0; c < b.getNumChannels(); ++c) m = std::max(m, b.findMinMax(c, a, e - a).getEnd() > 0 ? std::max(std::fabs(b.findMinMax(c, a, e - a).getStart()), std::fabs(b.findMinMax(c, a, e - a).getEnd())) : 0.f); wave.peaks[(size_t) i] = m; }
+        wave.peaks.clear(); if (c == nullptr) { wave.message = "This file cannot be played"; wave.repaint(); return; }
+        const int n = c->audio.getNumSamples(), bins = 512; wave.seconds = n / c->rate; wave.peaks.assign((size_t) bins, 0.f);
+        for (int i = 0; i < bins; ++i) { const int a = std::min(n - 1, (int) ((juce::int64) n * i / bins)), e = std::max(a + 1, (int) ((juce::int64) n * (i + 1) / bins)); for (int ch = 0; ch < 2; ++ch) wave.peaks[(size_t) i] = std::max(wave.peaks[(size_t) i], c->audio.getMagnitude(ch, a, std::min(e, n) - a)); }
+        wave.repaint();
     }
     void updateSelection()
     {
@@ -414,14 +418,14 @@ private:
         const char* sorts[] = { "name", "bpm", "key", "rating", "size" }; q.sort = sorts[juce::jlimit(0, 4, sortBox.getSelectedId() - 1)];
         rows = L.find(q); table.updateContent(); table.repaint(); updateSelection();
         int pend = 0; for (auto& s : L.samples) if (!s.analysed) ++pend;
-        statusLine = String((int) rows.size()) + " of " + String((int) L.samples.size()) + " samples in " + String((int) L.roots.size()) + " folder(s)." + (pend ? "  Analysing " + String(pend) + " more..." : String());
+        statusLine = String((int) rows.size()) + " of " + String((int) L.samples.size()) + " samples in " + String((int) L.roots.size()) + " folder(s)." + (proc.scanning() ? String("  Reading your folders...") : String()) + (pend ? "  Analysing " + String(pend) + " more..." : String());
         updatePanes(); content.repaint();
     }
     void paintContent(Graphics& g)
     {
         g.fillAll(kBg);
         drawBrandHead(g, { 22, 12, 62, 62 });
-        g.setColour(kText); g.setFont(sans(34.f, true)); g.drawText("CATALOG", 96, 8, 400, 46, juce::Justification::left);
+        g.setColour(kText); g.setFont(sans(34.f, true)); g.drawText(CATalogProcessor::isEffect ? "CATALOG FX" : "CATALOG", 96, 8, 400, 46, juce::Justification::left);
         g.setColour(kGold); g.setFont(sans(14.f, true)); g.drawText("STUDIO 87", 98, 52, 200, 20, juce::Justification::left);
         g.setColour(kEdge); g.drawHorizontalLine(84, 14.f, 1126.f);
     }
@@ -443,7 +447,7 @@ private:
         if (auto* s = selected())
         {
             g.setColour(kGreen); g.setFont(mono(15.f)); g.drawText(String(s->name), 874, 104, 252, 20, juce::Justification::left, true);
-            const auto st = proc.library.stemsOf(*s); g.setColour(kDim); g.setFont(sans(12.f)); juce::String t;
+            const auto& st = stems; g.setColour(kDim); g.setFont(sans(12.f)); juce::String t;
             if (st.empty()) t = "Stems: none found next to this file."; else { t = "Stems found: "; for (auto& x : st) t << x.kind << " "; t << "(Stems tab)"; }
             g.drawFittedText(t, 874, 676, 252, 28, juce::Justification::topLeft, 2);
             g.drawText("TYPE: " + (s->type.empty() ? String("unknown") : String(s->type)) + (s->typeSrc.empty() ? String() : " (from " + String(s->typeSrc) + ")"), 874, 466, 252, 18, juce::Justification::left);

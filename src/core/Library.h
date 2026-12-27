@@ -11,9 +11,16 @@
 #include <sstream>
 #include <cctype>
 #include <cstdlib>
+#include <atomic>
+#include <unordered_map>
 #include "Analysis.h"
 
 namespace catalog {
+
+// File names are UTF-8 everywhere in here, on Windows too (accents in folder and file names).
+inline std::string utf8(const std::filesystem::path& p) { return p.u8string(); }
+inline std::filesystem::path pathOf(const std::string& s) { return std::filesystem::u8path(s); }
+inline bool stopped(const std::atomic<bool>* stop) { return stop != nullptr && stop->load(std::memory_order_relaxed); }
 
 inline std::string lower(std::string s) { std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char) std::tolower(c); }); return s; }
 
@@ -155,24 +162,25 @@ public:
     std::vector<Sample> samples;
     std::string root;
     std::vector<std::string> roots;      // imported folders (banks); each is scanned recursively, subfolders included
+    const std::atomic<bool>* stop = nullptr;   // set it to end a long folder scan early (the plugin is closing)
     struct Stem { std::string kind, rel; };
 
     // Scan one folder tree (all subfolders) and make it the whole library. Relative paths are relative to that folder. Tags, favourites,
     // ratings and analysis for the same relative path are kept; folder names become tags once.
     int scan(const std::string& dir, bool folderTags = true) {
         root = dir; roots.assign(1, dir); std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
-        samples = collect(dir, false, folderTags, old); return (int) samples.size();
+        samples = collect(dir, false, folderTags, old, stop); return (int) samples.size();
     }
     // Add a folder (a bank) to the library and keep what is already there. Every subfolder at any depth is scanned. The bank's own name is the first
     // folder level ("MyPacks/Drums/Kicks/k1.wav") so two banks can hold the same file names. Returns how many samples are new; adding it twice adds none.
     int importFolder(const std::string& dir, bool folderTags = true) {
-        namespace fs = std::filesystem; std::error_code ec; if (!fs::is_directory(dir, ec)) return 0;
-        const std::string canon = fs::weakly_canonical(dir, ec).string(); const std::string use = ec || canon.empty() ? dir : canon;
+        namespace fs = std::filesystem; std::error_code ec; if (!fs::is_directory(pathOf(dir), ec)) return 0;
+        const std::string canon = utf8(fs::weakly_canonical(pathOf(dir), ec)); const std::string use = ec || canon.empty() ? dir : canon;
         if (std::find(roots.begin(), roots.end(), use) == roots.end()) roots.push_back(use);
         if (root.empty()) root = use;
         std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
         std::set<std::string> have; for (auto& s : samples) have.insert(s.rel);
-        int n = 0; for (auto& s : collect(use, true, folderTags, old)) if (!have.count(s.rel)) { samples.push_back(std::move(s)); ++n; }
+        int n = 0; for (auto& s : collect(use, true, folderTags, old, stop)) if (!have.count(s.rel)) { samples.push_back(std::move(s)); ++n; }
         sortSamples(); return n;
     }
     // Look again at every imported folder: new files appear, deleted ones go, your tags and analysis stay. This is what "watch this folder" calls.
@@ -180,7 +188,7 @@ public:
         std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
         const bool banks = roots.size() > 1 || (!samples.empty() && !samples.front().bank.empty());
         std::vector<Sample> out; std::set<std::string> seen;
-        for (auto& r : roots) for (auto& s : collect(r, banks, folderTags, old)) if (seen.insert(s.rel).second) out.push_back(std::move(s));
+        for (auto& r : roots) for (auto& s : collect(r, banks, folderTags, old, stop)) if (seen.insert(s.rel).second) out.push_back(std::move(s));
         samples = std::move(out); sortSamples(); return (int) samples.size();
     }
     void sortSamples() { std::sort(samples.begin(), samples.end(), [](const Sample& a, const Sample& b) { return a.rel < b.rel; }); }
@@ -211,10 +219,10 @@ public:
     std::vector<std::pair<std::string, int>> keyCounts() const { return countBy([](const Sample& s) { return s.key; }); }
 
     // Watch-folder helper: a cheap signature (audio file count and newest write time). The app polls it and calls rescanAll() when it changes.
-    static std::string folderSignature(const std::string& dir) {
+    static std::string folderSignature(const std::string& dir, const std::atomic<bool>* stop = nullptr) {
         namespace fs = std::filesystem; std::error_code ec; size_t n = 0; long long newest = 0;
-        for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec)) {
-            if (!it->is_regular_file(ec) || !isAudioFile(it->path().extension().string())) continue; ++n;
+        for (fs::recursive_directory_iterator it(pathOf(dir), fs::directory_options::skip_permission_denied, ec), end; it != end && !ec && !stopped(stop); it.increment(ec)) {
+            if (!it->is_regular_file(ec) || !isAudioFile(utf8(it->path().extension()))) continue; ++n;
             const long long t = (long long) it->last_write_time(ec).time_since_epoch().count(); if (t > newest) newest = t;
         }
         return std::to_string(n) + ":" + std::to_string(newest);
@@ -225,13 +233,13 @@ private:
         std::map<std::string, int> c; for (auto& s : samples) { const std::string k = f(s); if (!k.empty()) ++c[k]; }
         std::vector<std::pair<std::string, int>> v(c.begin(), c.end()); std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; }); return v;
     }
-    static std::vector<Sample> collect(const std::string& dir, bool withBank, bool folderTags, const std::map<std::string, Sample>& old) {
+    static std::vector<Sample> collect(const std::string& dir, bool withBank, bool folderTags, const std::map<std::string, Sample>& old, const std::atomic<bool>* stop) {
         namespace fs = std::filesystem; std::error_code ec; std::vector<Sample> out;
-        std::string bank; if (withBank) { bank = fs::path(dir).filename().string(); if (bank.empty()) bank = fs::path(dir).parent_path().filename().string(); if (bank.empty()) bank = "Samples"; }
-        for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; it != end && !ec; it.increment(ec)) {
-            if (!it->is_regular_file(ec) || !isAudioFile(it->path().extension().string())) continue;
-            Sample s; s.path = it->path().string(); const std::string rel = fs::relative(it->path(), dir, ec).generic_string(); s.rel = withBank ? bank + "/" + rel : rel; s.bank = bank;
-            s.name = it->path().stem().string(); const auto par = fs::path(s.rel).parent_path().generic_string(); s.folder = par == "." ? "" : par;
+        std::string bank; if (withBank) { bank = utf8(pathOf(dir).filename()); if (bank.empty()) bank = utf8(pathOf(dir).parent_path().filename()); if (bank.empty()) bank = "Samples"; }
+        for (fs::recursive_directory_iterator it(pathOf(dir), fs::directory_options::skip_permission_denied, ec), end; it != end && !ec && !stopped(stop); it.increment(ec)) {
+            if (!it->is_regular_file(ec) || !isAudioFile(utf8(it->path().extension()))) continue;
+            Sample s; s.path = utf8(it->path()); const std::string rel = it->path().lexically_relative(pathOf(dir)).generic_u8string(); s.rel = withBank ? bank + "/" + rel : rel; s.bank = bank;
+            s.name = utf8(it->path().stem()); const auto par = pathOf(s.rel).parent_path().generic_u8string(); s.folder = par == "." ? "" : par;
             s.bytes = (double) it->file_size(ec);
             s.bpm = guessBpm(s.name); if (s.bpm == 0) s.bpm = guessBpm(s.folder); s.key = guessKey(s.name);
             s.type = guessType(s.name, s.folder); if (!s.type.empty()) s.typeSrc = "name"; s.genre = guessGenre(s.name, s.folder);
@@ -296,22 +304,57 @@ public:
     static void removeTag(Sample& s, const std::string& t) { s.tags.erase(std::remove(s.tags.begin(), s.tags.end(), lower(t)), s.tags.end()); }
 
     // Your data only (not the audio): one line per sample, tab separated: rel, fav, rating, bpm, key, tags comma separated. Plain text, easy to back up and diff.
+    // Lines for samples that are not in the library right now (an unplugged drive) are kept, so nothing you tagged is lost.
     bool saveMeta(const std::string& file) const {
-        std::ofstream o(file, std::ios::trunc); if (!o) return false; o << "CATalog meta v1\n";
-        for (auto& s : samples) { if (s.tags.empty() && !s.fav && s.rating == 0 && s.typeSrc != "user") continue; o << s.rel << '\t' << (s.fav ? 1 : 0) << '\t' << s.rating << '\t' << s.bpm << '\t' << s.key << '\t'; for (size_t i = 0; i < s.tags.size(); ++i) o << (i ? "," : "") << s.tags[i]; o << '\t' << (s.typeSrc == "user" ? s.type : std::string()) << '\n'; }
-        return (bool) o;
+        return writeSafely(file, [this](std::ostream& o) {
+            o << "CATalog meta v1\n"; std::set<std::string> have;
+            for (auto& s : samples) { have.insert(s.rel); if (s.tags.empty() && !s.fav && s.rating == 0 && s.typeSrc != "user") continue; o << s.rel << '\t' << (s.fav ? 1 : 0) << '\t' << s.rating << '\t' << s.bpm << '\t' << s.key << '\t'; for (size_t i = 0; i < s.tags.size(); ++i) o << (i ? "," : "") << s.tags[i]; o << '\t' << (s.typeSrc == "user" ? s.type : std::string()) << '\n'; }
+            for (auto& k : away) if (!have.count(k.first)) o << k.second << '\n';
+        });
     }
     // Applies saved data to the samples already scanned. Returns how many samples were touched.
     int loadMeta(const std::string& file) {
-        std::ifstream in(file); if (!in) return 0; std::string line; std::getline(in, line); if (line != "CATalog meta v1") return 0; int n = 0;
+        std::ifstream in(pathOf(file)); if (!in) return 0; std::string line; std::getline(in, line); if (line != "CATalog meta v1") return 0; int n = 0; away.clear(); const auto at = index();
         while (std::getline(in, line)) {
-            std::vector<std::string> f; std::string cur; for (char c : line) { if (c == '\t') { f.push_back(cur); cur.clear(); } else cur += c; } f.push_back(cur);
-            if (f.size() < 6) continue; Sample* s = byRel(f[0]); if (!s) continue;
+            const auto f = fields(line); if (f.size() < 6) continue; const auto it = at.find(f[0]); if (it == at.end()) { away[f[0]] = line; continue; } Sample* s = &samples[it->second];
             s->fav = f[1] == "1"; s->rating = std::max(0, std::min(5, std::atoi(f[2].c_str()))); const double b = std::atof(f[3].c_str()); if (b > 0) s->bpm = b; if (!f[4].empty()) s->key = f[4];
             s->tags.clear(); std::stringstream ts(f[5]); std::string t; while (std::getline(ts, t, ',')) if (!t.empty()) s->tags.push_back(t); if (f.size() >= 7 && !f[6].empty()) { s->type = f[6]; s->typeSrc = "user"; }
             ++n;
         }
         return n;
+    }
+    // What the analysis heard, so a big library is only listened to once. A file that changed size is analysed again.
+    bool saveAnalysis(const std::string& file) const {
+        return writeSafely(file, [this](std::ostream& o) {
+            o << "CATalog analysis v1\n"; std::set<std::string> have;
+            for (auto& s : samples) { have.insert(s.rel); if (s.analysed) o << s.rel << '\t' << (long long) s.bytes << '\t' << s.duration << '\t' << s.bpm << '\t' << s.key << '\t' << (s.typeSrc == "audio" ? s.type : std::string()) << '\n'; }
+            for (auto& k : heardAway) if (!have.count(k.first)) o << k.second << '\n';
+        });
+    }
+    int loadAnalysis(const std::string& file) {
+        std::ifstream in(pathOf(file)); if (!in) return 0; std::string line; std::getline(in, line); if (line != "CATalog analysis v1") return 0; int n = 0; heardAway.clear(); const auto at = index();
+        while (std::getline(in, line)) {
+            const auto f = fields(line); if (f.size() < 6) continue; const auto it = at.find(f[0]); if (it == at.end()) { heardAway[f[0]] = line; continue; } Sample& s = samples[it->second];
+            if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
+            if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
+            ++n;
+        }
+        return n;
+    }
+    // A scan ran in the background on a copy: keep what you changed on screen meanwhile.
+    void keepEditsFrom(const Library& live) {
+        const auto at = live.index(); for (auto& s : samples) { const auto it = at.find(s.rel); if (it == at.end()) continue; const auto& l = live.samples[it->second]; if (l.path == s.path && l.bytes == s.bytes) s = l; }
+        for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
+    }
+    std::unordered_map<std::string, size_t> index() const { std::unordered_map<std::string, size_t> m; m.reserve(samples.size() * 2); for (size_t i = 0; i < samples.size(); ++i) m.emplace(samples[i].rel, i); return m; }
+private:
+    std::map<std::string, std::string> away, heardAway;
+    static std::vector<std::string> fields(const std::string& line) { std::vector<std::string> f; std::string cur; for (char c : line) { if (c == '\t') { f.push_back(cur); cur.clear(); } else if (c != '\r') cur += c; } f.push_back(cur); return f; }
+    // Written beside the real file first and then moved over it, so a crash or a full disk never leaves half a file.
+    template <class F> static bool writeSafely(const std::string& file, F f) {
+        namespace fs = std::filesystem; const auto to = pathOf(file), tmp = pathOf(file + "." + std::to_string((unsigned long long) std::hash<const void*>()(&f) % 100000) + ".tmp"); std::error_code ec;
+        { std::ofstream o(tmp, std::ios::trunc | std::ios::binary); if (!o) return false; f(o); o.flush(); if (!o) { o.close(); fs::remove(tmp, ec); return false; } }
+        fs::rename(tmp, to, ec); if (ec) { fs::remove(tmp, ec); return false; } return true;
     }
 };
 }

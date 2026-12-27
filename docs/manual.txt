@@ -1,18 +1,24 @@
 # Intro
 CATalog is a sample manager. Import your sample folders and it finds the type, BPM, key and (from names) genre of each file, so you can search, tag, rate, favourite and listen.
 
+# Two plugins, one library
+- CATalog is an instrument: load it on an instrument track. The keys of your keyboard play the selected sample, and C3 (note 60) is the original pitch. A single hit rings out; with Loop on it plays while you hold the key.
+- CATalog FX is an effect: load it on any track or on the master, for example to have your samples always at hand. Your sound goes through untouched and the preview is added on top. It plays into your export too, so stop the preview before you render.
+- Folders, tags, favourites and ratings are shared by both and by the standalone app. Change one, and an open window of the other follows within about a second.
+
 # Quick start
 - Press Import folder and pick a folder. Every subfolder at any depth is read. Add as many folders as you like.
 - Pick a type in the type filter (kick, snare, hat, bass, synth, stab, pad, lead, vocal, fx, loop and more), or type words in the search box.
 - Click a sample to listen. Double click to mark it as a favourite.
-- Note: this version has a plain list window. The designed window (folder tree, tag chips, waveform, spectrogram, key and BPM sync preview) is in the mockup in the repository and is not built yet.
+- Drag to DAW puts the selected sample on a track.
+- Your folders are read in the background when you open the window. The first time, a big library takes a while to analyse; what was heard is remembered for next time.
 
 # Formats
 - wav, aiff, flac, ogg, mp3, m4a, aac, opus and more. What plays depends on the decoders in your system.
 
 # Auto-detect
 - BPM and key come from the file name when it says so, otherwise from the audio itself. Type comes from file and folder words first, then from the sound. Genre only comes from words in file or folder names. These are estimates: you can fix a wrong type and it is remembered.
-- Your tags, favourites, ratings and fixes are kept in a plain text file and survive rescans.
+- Your tags, favourites, ratings and fixes are kept in a plain text file and survive rescans, also when a drive is not plugged in.
 
 # Splice
 - Splice has no public API for other apps, so there is no Splice login in CATalog. Choose the folder where Splice saves its samples with Splice save folder; CATalog watches it and imports new files. Open Splice opens the Splice website or app.

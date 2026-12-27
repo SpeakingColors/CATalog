@@ -29,6 +29,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release  2>&1 | tee -a ci.log; exit ${PIPESTATUS[0]}
       - name: Build
         run: cmake --build build --config Release --parallel 4 2>&1 | tee -a ci.log; exit ${PIPESTATUS[0]}
+      - name: The two plugins without a DAW
+        run: |
+          sudo apt-get install -y xvfb; cmake --build build --target CATalog_test CATalogFX_test --parallel 4
+          for t in CATalog CATalogFX; do h=$(mktemp -d); HOME=$h XDG_CONFIG_HOME=$h/.config timeout 200 xvfb-run -a "build/${t}_test_artefacts/Release/${t}_test" 2>&1 | tee -a ci.log; [ "${PIPESTATUS[0]}" = 0 ] || exit 1; done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CATalog-${{ runner.os }}
