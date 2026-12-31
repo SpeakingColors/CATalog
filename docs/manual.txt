@@ -12,6 +12,12 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 - Click a sample to listen. Double click to mark it as a favourite.
 - Drag to DAW puts the selected sample on a track.
 - Your folders are read in the background when you open the window. The first time, a big library takes a while to analyse; what was heard is remembered for next time.
+- While folders are read you see how many sounds were found so far. A big library on a hard disk can take a few minutes. At the end CATalog says what was added, or why nothing was.
+
+# Settings
+- Look: CATalog Green, Neon Navy, Purple Soda Pop or PurrOne Charcoal. Every CATalog window follows.
+- Info bubbles: a short explanation when you rest the mouse on a control for a second.
+- Eco mode: fewer screen updates. The sound is not affected.
 
 # Formats
 - wav, aiff, flac, ogg, mp3, m4a, aac, opus and more. What plays depends on the decoders in your system.
@@ -21,18 +27,17 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 - Your tags, favourites, ratings and fixes are kept in a plain text file and survive rescans, also when a drive is not plugged in.
 
 # Splice
-- Splice has no public API for other apps, so there is no Splice login in CATalog. Choose the folder where Splice saves its samples with Splice save folder; CATalog watches it and imports new files. Open Splice opens the Splice website or app.
+- Splice opens in a window of its own: the Splice app if you have it, otherwise splice.com in your browser without tabs and address bar (Brave, Chrome, Chromium, Edge and Vivaldi; other browsers and store versions of DAWs open a normal tab). You sign in there, never in CATalog. Splice does not allow other apps to show its site inside them.
+- Choose Splice save folder: the folder where your Splice sounds live. CATalog watches it and picks up new files.
+- Bring my downloads in: while it is on and a CATalog window is open, every new sound file (wav, aiff, flac, mp3, mid) that lands in your downloads folder is moved to the Splice save folder and shows up in the Library. That means every sound you download, not only those from Splice. Older files and other kinds of files are left alone, and nothing is overwritten.
 
 # Stems
 - If stem files sit next to a loop (names like Loop_drums, Loop_bass, or a Loop stems folder), they are listed under the selected loop. CATalog does not split audio into stems.
 
 # About and updates
-- The About & Support window has two buttons for updates and the source code.
-- Open Studio 87 Gear Updater: opens Studio 87 Gear Updater to check this plugin for updates. Nothing is sent anywhere. If it is not installed, the GitHub page opens instead and a one-line note tells you so.
-- Open on GitHub: opens this plugin's home page on GitHub in your browser. Nothing is sent by the plugin.
-- Get Studio 87 Gear Updater from github.com/SpeakingColors/gearupdater/releases.
-- These two buttons are part of the designed window (the interactive mockup). In this version of the plugin the About & Support button opens the Ko-fi page directly, so use the links above by hand.
+- About & Support shows the version, and has buttons for updates, the source code and Ko-fi. They open in your browser; CATalog never goes online by itself.
+- Open Gear Updater needs Studio 87 Gear Updater, from github.com/SpeakingColors/gearupdater/releases.
 
 # Recommendations
 - Import a small folder first and check the types before importing your whole library.
-- Not tried on a real large library yet: please report wrong detections on GitHub.
+- Please report wrong detections on GitHub.

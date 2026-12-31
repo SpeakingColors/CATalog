@@ -1,10 +1,14 @@
 // CATalog window, built from docs/mockup/catalog.html: header, three tabs (Library, Stems, Splice), folder and tag lists, type chips, search
 // and filters, the sample table, and the preview panel (waveform, spectrum, play, loop, auto-play, pitch, volume, tempo sync, level meter,
 // type, tags, favourite, rating, drag to the DAW). Fixed aspect ratio, resizable from every corner and edge, wood cheeks.
-// Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), the Settings button, Add files.
+// Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), Add files, the Doubles and Missing samples tabs.
 #include "S87Ui.h"
 #include "BrandHead.h"
 #include "CATalog.h"
+#include "Looks.h"
+#ifndef JucePlugin_VersionString
+ #define JucePlugin_VersionString "test"      // the test program is not a plugin
+#endif
 #include <catui/CatLookAndFeel.h>
 #include <catui/RenderGate.h>
 #include <catui/Logo.h>
@@ -16,7 +20,10 @@
 
 namespace {
 using juce::Colour; using juce::Graphics; using juce::String;
-const Colour kBg(0xff101114), kPanel(0xff15161a), kEdge(0xff2c2e35), kText(0xffe8e6e1), kDim(0xff8c909a), kGold(0xffffd100), kGreen(0xff5fe08c);
+// the colours of the chosen look, by what they are for
+struct Tone { Colour looks::Look::* m; operator Colour() const { return looks::now().*m; } Colour withAlpha(float a) const { return Colour(*this).withAlpha(a); } };
+const Tone kBg { &looks::Look::bg }, kPanel { &looks::Look::panel }, kBtn { &looks::Look::btn }, kBtnHi { &looks::Look::btnHi }, kEdge { &looks::Look::edge }, kLine { &looks::Look::line }, kDisp { &looks::Look::disp }, kField { &looks::Look::field }, kGrid { &looks::Look::grid },
+           kText { &looks::Look::text }, kDim { &looks::Look::dim }, kGold { &looks::Look::gold }, kAcc { &looks::Look::acc }, kSelBg { &looks::Look::selBg }, kSelEdge { &looks::Look::selEdge }, kSelText { &looks::Look::selText }, kTitle { &looks::Look::title };
 constexpr int kCheek = 30, kContentW = 1140, kBaseW = kContentW + 2 * kCheek, kBaseH = 780, kBodyY = 40;
 juce::Font mono(float h) { return s87::numbers(h); }
 juce::Font sans(float h, bool bold = false) { return s87::words(h, bold); }
@@ -28,9 +35,9 @@ public:
     void paintButton(Graphics& g, bool over, bool down) override
     {
         auto r = getLocalBounds().toFloat().reduced(0.5f); const bool on = getToggleState();
-        g.setColour(on ? kGreen.withAlpha(0.16f) : (over ? Colour(0xff25272e) : Colour(0xff1b1c21))); g.fillRoundedRectangle(r, 3.f);
-        g.setColour(on ? kGreen : Colour(0xff3a3d46)); g.drawRoundedRectangle(r, 3.f, on ? 1.5f : 1.f);
-        g.setColour(on ? kGreen : (down ? kGold : kText)); g.setFont(sans(13.f, true)); g.drawFittedText(getButtonText().toUpperCase(), getLocalBounds(), juce::Justification::centred, 1);
+        g.setColour(on ? Colour(kSelBg) : Colour(over ? kBtnHi : kBtn)); g.fillRoundedRectangle(r, 3.f);
+        g.setColour(on ? kSelEdge : kLine); g.drawRoundedRectangle(r, 3.f, on ? 1.5f : 1.f);
+        g.setColour(on ? kSelText : (down ? kGold : kText)); g.setFont(sans(13.f, true)); g.drawFittedText(getButtonText().toUpperCase(), getLocalBounds(), juce::Justification::centred, 1);
     }
 };
 
@@ -46,9 +53,9 @@ public:
         layoutChips(getWidth(), true);
         for (size_t i = 0; i < chips.size(); ++i)
         {
-            auto r = rects[i].toFloat(); g.setColour(chips[i].on ? kGreen.withAlpha(0.18f) : Colour(0xff1b1c21)); g.fillRoundedRectangle(r, r.getHeight() / 2);
-            g.setColour(chips[i].on ? kGreen : Colour(0xff3a3d46)); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() / 2, 1.f);
-            g.setColour(chips[i].on ? kGreen : kText); g.setFont(sans(12.f)); g.drawText(chips[i].label, rects[i], juce::Justification::centred);
+            auto r = rects[i].toFloat(); g.setColour(chips[i].on ? Colour(kSelBg) : Colour(kBtn)); g.fillRoundedRectangle(r, r.getHeight() / 2);
+            g.setColour(chips[i].on ? kSelEdge : kLine); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() / 2, 1.f);
+            g.setColour(chips[i].on ? kSelText : kText); g.setFont(sans(12.f)); g.drawText(chips[i].label, rects[i], juce::Justification::centred);
         }
     }
     void mouseUp(const juce::MouseEvent& e) override { for (size_t i = 0; i < rects.size(); ++i) if (rects[i].contains(e.getPosition()) && onClick) { onClick(chips[i].value); return; } }
@@ -68,10 +75,10 @@ public:
     std::vector<float> peaks; double seconds = 0, pos = -1; String message { "Select a sample" };
     void paint(Graphics& g) override
     {
-        g.fillAll(Colour(0xff060608)); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
+        g.fillAll(kDisp); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
         if (peaks.empty()) { g.setColour(kDim); g.setFont(sans(13.f)); g.drawText(message, getLocalBounds(), juce::Justification::centred); return; }
         const float mid = getHeight() * 0.5f, amp = getHeight() * 0.5f - 4; const int n = (int) peaks.size(), w = getWidth() - 2;
-        g.setColour(kGreen);
+        g.setColour(kAcc);
         for (int x = 0; x < w; ++x) { const float h = std::max(1.f, std::min(1.f, peaks[(size_t) (x * n / w)]) * amp); g.fillRect((float) x + 1, mid - h, 1.f, 2 * h); }
         if (pos >= 0 && seconds > 0) { g.setColour(kGold); g.fillRect(1.f + (float) juce::jlimit(0.0, 1.0, pos / seconds) * (float) w, 0.f, 1.f, (float) getHeight()); }
     }
@@ -84,9 +91,9 @@ public:
     std::function<juce::File()> fileToDrag;
     void paint(Graphics& g) override
     {
-        auto r = getLocalBounds().toFloat().reduced(1.f); g.setColour(kGreen.withAlpha(0.07f)); g.fillRoundedRectangle(r, 3.f);
+        auto r = getLocalBounds().toFloat().reduced(1.f); g.setColour(kAcc.withAlpha(0.07f)); g.fillRoundedRectangle(r, 3.f);
         const float dash[] = { 5.f, 4.f }; juce::Path p; p.addRoundedRectangle(r, 3.f); juce::PathStrokeType(1.f).createDashedStroke(p, p, dash, 2);
-        g.setColour(kGreen); g.fillPath(p); g.setFont(sans(14.f, true)); g.drawText("DRAG TO DAW", getLocalBounds(), juce::Justification::centred);
+        g.setColour(kAcc); g.fillPath(p); g.setFont(sans(14.f, true)); g.drawText("DRAG TO DAW", getLocalBounds(), juce::Justification::centred);
     }
     void mouseDrag(const juce::MouseEvent& e) override
     {
@@ -117,13 +124,13 @@ public:
     }
     void paint(Graphics& g) override
     {
-        g.fillAll(Colour(0xff060608)); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
+        g.fillAll(kDisp); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
         auto db2y = [this](float db) { return (float) getHeight() - 14.f - juce::jlimit(0.f, 1.f, (db + 80.f) / 80.f) * ((float) getHeight() - 18.f); };
-        g.setFont(mono(9.f)); for (float db : { -20.f, -40.f, -60.f }) { g.setColour(Colour(0xff1c1d22)); g.drawHorizontalLine((int) db2y(db), 1.f, (float) getWidth()); g.setColour(kDim); g.drawText(String((int) db), 3, (int) db2y(db) - 5, 24, 10, juce::Justification::left); }
-        for (double f : { 100.0, 1000.0, 10000.0 }) { const float x = (float) (std::log(f / 30.0) / std::log(16000.0 / 30.0)) * (float) getWidth(); g.setColour(Colour(0xff1c1d22)); g.drawVerticalLine((int) x, 1.f, (float) getHeight() - 14.f); g.setColour(kDim); g.drawText(f >= 1000 ? String((int) (f / 1000)) + "k" : String((int) f), (int) x - 12, getHeight() - 13, 24, 11, juce::Justification::centred); }
+        g.setFont(mono(9.f)); for (float db : { -20.f, -40.f, -60.f }) { g.setColour(kGrid); g.drawHorizontalLine((int) db2y(db), 1.f, (float) getWidth()); g.setColour(kDim); g.drawText(String((int) db), 3, (int) db2y(db) - 5, 24, 10, juce::Justification::left); }
+        for (double f : { 100.0, 1000.0, 10000.0 }) { const float x = (float) (std::log(f / 30.0) / std::log(16000.0 / 30.0)) * (float) getWidth(); g.setColour(kGrid); g.drawVerticalLine((int) x, 1.f, (float) getHeight() - 14.f); g.setColour(kDim); g.drawText(f >= 1000 ? String((int) (f / 1000)) + "k" : String((int) f), (int) x - 12, getHeight() - 13, 24, 11, juce::Justification::centred); }
         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
-        g.setColour(kGreen.withAlpha(0.35f)); g.fillPath(p); g.setColour(kGreen); g.strokePath(p, juce::PathStrokeType(1.f));
+        g.setColour(kAcc.withAlpha(0.35f)); g.fillPath(p); g.setColour(kAcc); g.strokePath(p, juce::PathStrokeType(1.f));
     }
     double fs = 44100.0;
 private:
@@ -136,9 +143,9 @@ public:
     float l = 0.f, r = 0.f;
     void paint(Graphics& g) override
     {
-        g.fillAll(Colour(0xff060608)); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
+        g.fillAll(kDisp); g.setColour(kEdge); g.drawRect(getLocalBounds(), 1);
         auto bar = [&](int y, float v) { const float db = juce::Decibels::gainToDecibels(v, -60.f);
-            g.setColour(Colour(0xff15161a)); g.fillRect(4, y, getWidth() - 24, 8); s87::levelBar(g, { 4.f, (float) y, (float) (getWidth() - 24), 8.f }, db, -60.f, 0.f, true); };
+            g.setColour(kPanel); g.fillRect(4, y, getWidth() - 24, 8); s87::levelBar(g, { 4.f, (float) y, (float) (getWidth() - 24), 8.f }, db, -60.f, 0.f, true); };
         bar(5, l); bar(17, r); g.setColour(kDim); g.setFont(mono(9.f)); g.drawText("L", getWidth() - 14, 3, 10, 10, juce::Justification::right); g.drawText("R", getWidth() - 14, 15, 10, 10, juce::Justification::right);
     }
 };
@@ -152,7 +159,7 @@ public:
     void paint(Graphics& g) override
     {
         g.setColour(kPanel); g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.f); g.setColour(kEdge); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4.f, 1.f);
-        g.setColour(kGreen); g.setFont(sans(16.f, true)); g.drawText("STEMS" + (title.isEmpty() ? String() : "  |  " + title.toUpperCase()), 18, 14, getWidth() - 36, 22, juce::Justification::left, true);
+        g.setColour(kAcc); g.setFont(sans(16.f, true)); g.drawText("STEMS" + (title.isEmpty() ? String() : "  |  " + title.toUpperCase()), 18, 14, getWidth() - 36, 22, juce::Justification::left, true);
         const String how = "CATalog looks in the same folder for files named like Loop_drums, Loop_bass, Loop_vocals, Loop_other (also \"Loop - drums\" or \"Loop (drums)\"), or in a folder called \"Loop stems\". It does not split audio into stems itself: put the stem files beside the loop, or export them from your stem splitter and import that folder.";
         String head = title.isEmpty() ? "Select a sample in the Library tab." : (found.empty() ? "No stem files found next to this sample." : String((int) found.size()) + " stem file(s) found next to this sample. Click a card to play it.");
         g.setColour(kText); g.setFont(sans(14.f, true)); g.drawFittedText(head, 18, 46, getWidth() - 36, 20, juce::Justification::left, 1);
@@ -163,8 +170,8 @@ public:
         {
             const Found* hit = nullptr; for (auto& f : found) if (f.kind == k) { hit = &f; break; }
             juce::Rectangle<int> r(18 + (i % 4) * (cw + 10), 150 + (i / 4) * 70, cw, 58); ++i; rects.push_back({ r, hit ? hit->rel : String() });
-            g.setColour(hit ? kGreen.withAlpha(0.12f) : Colour(0xff121317)); g.fillRoundedRectangle(r.toFloat(), 3.f); g.setColour(hit ? kGreen : kEdge); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 3.f, 1.f);
-            g.setColour(hit ? kGreen : kDim); g.setFont(sans(13.f, true)); g.drawText(k.toUpperCase(), r.withHeight(28), juce::Justification::centred);
+            g.setColour(hit ? kAcc.withAlpha(0.12f) : kField); g.fillRoundedRectangle(r.toFloat(), 3.f); g.setColour(hit ? kAcc : kEdge); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 3.f, 1.f);
+            g.setColour(hit ? kAcc : kDim); g.setFont(sans(13.f, true)); g.drawText(k.toUpperCase(), r.withHeight(28), juce::Justification::centred);
             g.setColour(hit ? kText : kDim.withAlpha(0.7f)); g.setFont(sans(12.f)); g.drawText(hit ? hit->file : String("missing"), r.withTrimmedTop(26).reduced(6, 0), juce::Justification::centred, true);
         }
     }
@@ -173,32 +180,64 @@ private:
     std::vector<std::pair<juce::Rectangle<int>, String>> rects;
 };
 
-// Splice tab: no login on purpose. Choose the folder Splice saves into; CATalog watches it and imports new files.
+// Splice tab. Their terms do not allow other apps to show the site inside themselves, so it opens in a window of its own; the sounds come here.
 class SplicePane : public juce::Component
 {
 public:
-    Pill openB { "Open Splice" }, chooseB { "Choose Splice save folder" }, checkB { "Check now" };
-    String status; std::vector<String> names;
-    SplicePane() { addAndMakeVisible(openB); addAndMakeVisible(chooseB); addAndMakeVisible(checkB); }
-    void resized() override { openB.setBounds(18, 188, 120, 34); chooseB.setBounds(146, 188, 230, 34); checkB.setBounds(384, 188, 120, 34); }
+    Pill openB { "Open Splice" }, chooseB { "Choose Splice save folder" }, checkB { "Check now" }, collectB { "Bring my downloads in" };
+    String status, status2; std::vector<String> names;
+    SplicePane() { for (auto* b : { &openB, &chooseB, &checkB, &collectB }) addAndMakeVisible(*b); }
+    void resized() override { openB.setBounds(18, 132, 130, 34); chooseB.setBounds(156, 132, 216, 34); collectB.setBounds(380, 132, 202, 34); checkB.setBounds(getWidth() - 118, 246, 100, 28); }
     void paint(Graphics& g) override
     {
         g.setColour(kPanel); g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.f); g.setColour(kEdge); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4.f, 1.f);
-        g.setColour(kGreen); g.setFont(sans(16.f, true)); g.drawText("SPLICE", 18, 14, 300, 22, juce::Justification::left);
-        g.setColour(kText); g.setFont(sans(14.f, true)); g.drawFittedText("No login here, on purpose.", 18, 44, getWidth() - 36, 20, juce::Justification::left, 1);
-        g.setFont(sans(13.f)); g.setColour(kDim);
-        g.drawFittedText("Splice has no public API for other apps, so CATalog cannot sign in to your account or browse its catalogue. You search and download in the Splice app or on splice.com; CATalog picks the files up from the folder Splice saves into.", 18, 66, getWidth() - 36, 50, juce::Justification::topLeft, 3);
-        g.setColour(kText); g.drawFittedText("1. Open Splice and sign in there.\n2. Choose the folder Splice saves its downloads into (see the download location in the Splice app's settings).\n3. Choosing it starts watching: new files appear in the Library under that folder, analysed and sorted. The app and plugin watch while they are open and remember the folder.", 18, 112, getWidth() - 36, 70, juce::Justification::topLeft, 6);
-        g.setColour(status.startsWith("Watching") ? kGreen : kDim); g.setFont(mono(12.f)); g.drawFittedText(status, 18, 232, getWidth() - 36, 18, juce::Justification::left, 1);
-        g.setColour(kGreen); g.setFont(sans(13.f, true)); g.drawText("IMPORTED FROM THIS FOLDER", 18, 264, 300, 18, juce::Justification::left);
-        g.setColour(Colour(0xff0c0d10)); g.fillRect(18, 288, getWidth() - 36, getHeight() - 306); g.setColour(kEdge); g.drawRect(18, 288, getWidth() - 36, getHeight() - 306, 1);
-        g.setColour(kDim); g.setFont(sans(13.f)); const int rowsFit = (getHeight() - 306 - 8) / 20;
-        if (names.empty()) g.drawText("Nothing imported yet.", 28, 292, getWidth() - 56, 20, juce::Justification::left);
-        for (int i = 0; i < (int) names.size() && i < rowsFit; ++i) g.drawText(names[(size_t) i], 28, 292 + i * 20, getWidth() - 56, 20, juce::Justification::left, true);
-        if ((int) names.size() > rowsFit) g.drawText("... and " + String((int) names.size() - rowsFit) + " more", 28, 292 + (rowsFit - 1) * 20, getWidth() - 56, 20, juce::Justification::left);
+        g.setColour(kTitle); g.setFont(sans(17.f, true)); g.drawText("SPLICE", 18, 14, 300, 22, juce::Justification::left);
+        const char* steps[] = { "Choose the folder where your Splice sounds live.", "Open Splice: it opens in its own window. Sign in there, never here.", "Switch on Bring my downloads in. What you download shows up in your Library." };
+        for (int i = 0; i < 3; ++i) { const int y = 42 + i * 26; g.setColour(kGold); g.setFont(mono(14.f)); g.drawText(String(i + 1), 18, y, 18, 22, juce::Justification::left); g.setColour(kText); g.setFont(sans(15.f)); g.drawText(steps[i], 38, y, getWidth() - 56, 22, juce::Justification::left, true); }
+        g.setColour(status.startsWith("Watching") ? kAcc : kDim); g.setFont(sans(13.f)); g.drawText(status, 18, 176, getWidth() - 36, 20, juce::Justification::left, true); g.setColour(collectB.getToggleState() ? kAcc : kDim); g.drawText(status2, 18, 196, getWidth() - 36, 20, juce::Justification::left, true);
+        g.setColour(kDim); g.setFont(sans(12.f)); g.drawText("Why its own window? Splice does not allow other apps to show its site inside them.", 18, 218, getWidth() - 36, 18, juce::Justification::left, true);
+        g.setColour(kTitle); g.setFont(sans(13.f, true)); g.drawText("SOUNDS IN THIS FOLDER", 18, 251, 300, 18, juce::Justification::left);
+        g.setColour(kField); g.fillRect(18, 280, getWidth() - 36, getHeight() - 298); g.setColour(kEdge); g.drawRect(18, 280, getWidth() - 36, getHeight() - 298, 1);
+        g.setColour(kText); g.setFont(sans(13.f)); const int rowsFit = (getHeight() - 298 - 8) / 20;
+        if (names.empty()) { g.setColour(kDim); g.drawText("Nothing here yet.", 28, 284, getWidth() - 56, 20, juce::Justification::left); }
+        for (int i = 0; i < (int) names.size() && i < rowsFit - ((int) names.size() > rowsFit ? 1 : 0); ++i) g.drawText(names[(size_t) i], 28, 284 + i * 20, getWidth() - 56, 20, juce::Justification::left, true);
+        if ((int) names.size() > rowsFit) { g.setColour(kDim); g.drawText("... and " + String((int) names.size() - rowsFit + 1) + " more, see the Library", 28, 284 + (rowsFit - 1) * 20, getWidth() - 56, 20, juce::Justification::left); }
     }
 };
 
+// Guide, Settings and About open inside the window, in the window's own look. Click beside the card or press Escape to close it.
+class Card : public juce::Component
+{
+public:
+    struct Row { String title, text; std::vector<std::pair<String, std::function<void()>>> buttons; int on = -1; };
+    String title; std::vector<Row> rows; std::function<void()> onClose;
+    Card() { setWantsKeyboardFocus(true); addAndMakeVisible(close); close.onClick = [this] { if (onClose) onClose(); }; }
+    void build()
+    {
+        pills.clear(); y0.clear(); int y = 58; const int w = 620;
+        for (auto& r : rows)
+        {
+            int h = 0; if (r.text.isNotEmpty()) { juce::GlyphArrangement ga; ga.addJustifiedText(sans(15.f), r.text, 0, 0, (float) (w - 44), juce::Justification::left); h = juce::roundToInt(ga.getBoundingBox(0, -1, true).getHeight()) + 8; }
+            y0.push_back({ y, h }); int by = y + (r.title.isNotEmpty() ? 24 : 0) + h, x = 0;
+            for (size_t i = 0; i < r.buttons.size(); ++i) { auto p = std::make_unique<Pill>(r.buttons[i].first); const int bw = juce::roundToInt(juce::GlyphArrangement::getStringWidth(sans(13.f, true), r.buttons[i].first.toUpperCase())) + 26; if (x > 0 && x + bw > w - 44) { x = 0; by += 40; } p->setBounds(22 + x, by, bw, 32); x += bw + 8; p->setToggleState((int) i == r.on, juce::dontSendNotification); p->onClick = r.buttons[i].second; addAndMakeVisible(*p); pills.push_back(std::move(p)); }
+            y = by + (r.buttons.empty() ? 6 : 46);
+        }
+        box = { 0, 0, w, y + 54 }; resized(); repaint();
+    }
+    void resized() override { const auto old = box.getPosition(); box = box.withCentre(getLocalBounds().getCentre()); const auto d = box.getPosition() - (moved ? old : juce::Point<int>()); moved = true; for (auto& p : pills) p->setTopLeftPosition(p->getPosition() + d); close.setBounds(box.getRight() - 112, box.getBottom() - 48, 90, 32); }
+    void rebuilt() { moved = false; }
+    void paint(Graphics& g) override
+    {
+        g.fillAll(Colour(0xa0000000)); g.setColour(kPanel); g.fillRoundedRectangle(box.toFloat(), 6.f); g.setColour(kLine); g.drawRoundedRectangle(box.toFloat().reduced(0.5f), 6.f, 1.f);
+        g.setColour(kTitle); g.setFont(sans(23.f, true)); g.drawText(title.toUpperCase(), box.getX() + 22, box.getY() + 14, 500, 30, juce::Justification::left);
+        for (size_t i = 0; i < rows.size() && i < y0.size(); ++i) { int y = box.getY() + y0[i].first; if (rows[i].title.isNotEmpty()) { g.setColour(kAcc); g.setFont(sans(14.f, true)); g.drawText(rows[i].title.toUpperCase(), box.getX() + 22, y, 560, 20, juce::Justification::left); y += 24; }
+            if (rows[i].text.isNotEmpty()) { g.setColour(kText); g.setFont(sans(15.f)); g.drawMultiLineText(rows[i].text, box.getX() + 22, y + 13, box.getWidth() - 44); } }
+    }
+    void mouseDown(const juce::MouseEvent& e) override { if (! box.contains(e.getPosition()) && onClose) onClose(); }
+    bool keyPressed(const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey && onClose) { onClose(); return true; } return false; }
+private:
+    Pill close { "Close" }; std::vector<std::unique_ptr<Pill>> pills; std::vector<std::pair<int, int>> y0; juce::Rectangle<int> box; bool moved = false;
+};
 
 class CATalogEditor : public juce::AudioProcessorEditor, private juce::ListBoxModel, private juce::TextEditor::Listener, private juce::Timer
 {
@@ -206,7 +245,7 @@ public:
     explicit CATalogEditor(CATalogProcessor& p) : AudioProcessorEditor(p), proc(p), gate(*this)
     {
         setLookAndFeel(&laf); addAndMakeVisible(content); content.addAndMakeVisible(body); auto& c = body;
-        for (auto* b : { &guide, &about }) content.addAndMakeVisible(*b);
+        for (auto* b : { &guide, &settings, &about }) content.addAndMakeVisible(*b);
         const char* tn[] = { "Library", "Stems", "Splice" };
         for (int i = 0; i < 3; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
         tabs[0]->setToggleState(true, juce::dontSendNotification);
@@ -229,7 +268,8 @@ public:
         splicePane.openB.onClick = [this] { proc.openSplice(); };
         splicePane.chooseB.onClick = [this] { pick("Pick the folder Splice saves into", [this](const juce::File& f) { proc.setWatchFolder(f); refresh(); }); };
         splicePane.checkB.onClick = [this] { proc.checkWatchNow(); };
-        splicePane.openB.setTooltip("Opens the Splice app (or splice.com). You sign in and download there."); splicePane.chooseB.setTooltip("Choose the folder Splice saves your downloads into. CATalog watches it and picks up new files. There is no Splice login here: Splice has no public API.");
+        splicePane.openB.setTooltip("Opens the Splice app if you have it, otherwise splice.com in a window of its own, without tabs. You sign in and download there."); splicePane.chooseB.setTooltip("Choose the folder where your Splice sounds live. CATalog watches it and picks up new files.");
+        splicePane.collectB.setTooltip("While this is on and a CATalog window is open, every new sound file that lands in your downloads folder is moved to the Splice save folder and shows up in the Library."); splicePane.collectB.onClick = [this] { proc.setCollect(! proc.collecting()); updatePanes(); makeStatus(); };
         splicePane.checkB.setTooltip("Look at the folder now instead of waiting for the next automatic check.");
         for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) c.addAndMakeVisible(*l);
         for (auto* x : { &search }) c.addAndMakeVisible(*x);
@@ -239,9 +279,9 @@ public:
         folderModel.o = this; tagModel.o = this; tagModel.tags = true;
         folderList.setModel(&folderModel); tagList.setModel(&tagModel); table.setModel(this);
         folderList.setRowHeight(22); tagList.setRowHeight(22); table.setRowHeight(26);
-        for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) { l->setColour(juce::ListBox::backgroundColourId, Colour(0xff0c0d10)); l->setColour(juce::ListBox::outlineColourId, kEdge); l->setOutlineThickness(1); }
-        search.setTextToShowWhenEmpty("Search names, tags, type...", kDim); search.addListener(this); search.setColour(juce::TextEditor::backgroundColourId, Colour(0xff0c0d10));
-        addTag.setTextToShowWhenEmpty("+ tag", kDim); addTag.setColour(juce::TextEditor::backgroundColourId, Colour(0xff0c0d10));
+        for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) { l->setColour(juce::ListBox::backgroundColourId, kField); l->setColour(juce::ListBox::outlineColourId, kEdge); l->setOutlineThickness(1); }
+        search.setTextToShowWhenEmpty("Search names, tags, type...", kDim); search.addListener(this); search.setColour(juce::TextEditor::backgroundColourId, kField);
+        addTag.setTextToShowWhenEmpty("+ tag", kDim); addTag.setColour(juce::TextEditor::backgroundColourId, kField);
         addTag.onReturnKey = [this] { if (auto* s = selected()) { catalog::Library::addTag(*s, addTag.getText().toStdString()); proc.saveMeta(); addTag.clear(); refresh(); } };
         sortBox.addItemList({ "Name", "BPM", "Key", "Rating", "Size" }, 1); sortBox.setSelectedId(1, juce::dontSendNotification);
         for (auto* cb : { &genreBox, &keyBox, &sortBox }) cb->onChange = [this] { refresh(); };
@@ -255,8 +295,8 @@ public:
         playB.onClick = [this] { if (auto* s = selected()) { proc.sampleBpm = (float) s->bpm; if (stemPlaying) { stemPlaying = false; proc.select(*s, true); } else proc.replay(); } };
         loopB.onClick = [this] { proc.setAuditionLoop(loopB.getToggleState()); };
         favB.onClick = [this] { if (auto* s = selected()) { s->fav = !s->fav; proc.saveMeta(); refresh(); } };
-        guide.onClick = [] { juce::URL("https://github.com/SpeakingColors/CATalog/blob/main/docs/CATalog-manual.pdf").launchInDefaultBrowser(); };
-        about.onClick = [] { juce::URL("https://ko-fi.com/studio87").launchInDefaultBrowser(); };
+        guide.onClick = [this] { showGuide(); }; settings.onClick = [this] { showSettings(); }; about.onClick = [this] { showAbout(); };
+        guide.setTooltip("Quick guide: what each part does."); settings.setTooltip("Colour look, info bubbles and eco mode."); about.setTooltip("About Studio 87, the version, updates and support.");
         typeChips.onClick = [this](const String& v) { typeFilter = v == typeFilter ? String() : v; refresh(); };
         selTags.onClick = [this](const String& v) { if (auto* s = selected()) { catalog::Library::removeTag(*s, v.toStdString()); proc.saveMeta(); refresh(); } };
         dragPad.fileToDrag = [this] { auto* s = selected(); return s ? juce::File(String(s->path)) : juce::File(); };
@@ -266,7 +306,7 @@ public:
         if (const char* f = std::getenv("CAT_TOUR_LOAD"))   // documentation tool for the screenshots, never set for users
             juce::Timer::callAfterDelay(1200, [sp = juce::Component::SafePointer<CATalogEditor>(this), path = String(f)] {
                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
-        proc.open(); startTimerHz(15); refresh(); setTab(0);
+        content.addChildComponent(card); card.onClose = [this] { card.setVisible(false); }; proc.open(); applyPrefs(); startTimerHz(15); refresh(); setTab(0);
     }
     ~CATalogEditor() override { stopTimer(); setLookAndFeel(nullptr); }
     void paint(Graphics& g) override { g.fillAll(kBg); catui::drawWoodCheeks(g, getLocalBounds(), juce::roundToInt(kCheek * scale())); }
@@ -278,7 +318,7 @@ public:
     void paintListBoxItem(int row, Graphics& g, int w, int h, bool sel) override
     {
         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
-        if (sel) g.fillAll(kGreen.withAlpha(0.14f)); else if (row % 2) g.fillAll(Colour(0x10ffffff));
+        if (sel) g.fillAll(kAcc.withAlpha(0.14f)); else if (row % 2) g.fillAll(Colour(0x10ffffff));
         { juce::Path st; st.addStar({ 15.f, (float) h * 0.5f }, 5, 3.6f, 8.f); if (s.fav) { g.setColour(kGold); g.fillPath(st); } else { g.setColour(kDim.withAlpha(0.6f)); g.strokePath(st, juce::PathStrokeType(1.f)); } }
         g.setColour(kText); g.setFont(sans(14.f)); g.drawText(String(s.name), colName, 0, colType - colName - 6, h, juce::Justification::centredLeft, true);
         g.setColour(kDim); g.setFont(sans(13.f)); g.drawText(s.type.empty() ? "?" : String(s.type), colType, 0, colGenre - colType, h, juce::Justification::centredLeft, true);
@@ -308,7 +348,7 @@ private:
         {
             const auto& it = tags ? o->tagItems : o->folderItems; if (row < 0 || row >= (int) it.size()) return;
             const bool on = tags ? o->tagSel.count(it[(size_t) row].value.toStdString()) > 0 : sel;
-            if (on) g.fillAll(kGreen.withAlpha(0.14f)); g.setColour(on ? kGreen : kText); g.setFont(sans(13.f));
+            if (on) g.fillAll(kSelBg); g.setColour(on ? kSelText : kText); g.setFont(sans(13.f));
             g.drawText(it[(size_t) row].label, 8 + it[(size_t) row].indent * 12, 0, w - 50, h, juce::Justification::centredLeft, true);
             g.setColour(kDim); g.drawText(String(it[(size_t) row].count), w - 44, 0, 38, h, juce::Justification::centredRight);
         }
@@ -322,7 +362,7 @@ private:
 
     CATalogProcessor& proc; s87::SodaLook laf; juce::ComponentBoundsConstrainer constrainer; catui::RenderGate gate;
     struct Content : juce::Component { CATalogEditor& o; explicit Content(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintContent(g); } } content { *this };
-    Pill guide { "Guide" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
+    Pill guide { "Guide" }, settings { "Settings" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
     std::unique_ptr<Pill> tabs[3]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane; SplicePane splicePane;
     struct Body : juce::Component { CATalogEditor& o; explicit Body(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintBody(g); } } body { *this };
     struct Table : juce::ListBox      // an empty table says what is going on, in big letters
@@ -332,12 +372,13 @@ private:
         {
             juce::ListBox::paintOverChildren(g); if (big.isEmpty()) return; auto r = getLocalBounds().reduced(50, 0); const auto lines = juce::StringArray::fromLines(big);
             g.setColour(kText); g.setFont(sans(24.f, true)); g.drawFittedText(lines[0], r.removeFromTop(230).removeFromBottom(90), juce::Justification::centredBottom, 3);
-            g.setColour(kGreen); g.setFont(sans(18.f)); g.drawFittedText(lines[1], r.removeFromTop(52).withTrimmedTop(6), juce::Justification::centredTop, 2);
+            g.setColour(kAcc); g.setFont(sans(18.f)); g.drawFittedText(lines[1], r.removeFromTop(52).withTrimmedTop(6), juce::Justification::centredTop, 2);
             g.setColour(kDim); g.setFont(sans(14.f)); g.drawFittedText(big2, r.removeFromTop(44), juce::Justification::centredTop, 2);
         }
     };
     juce::ListBox folderList, tagList; Table table; ListModel folderModel, tagModel; juce::TextEditor search, addTag; juce::ComboBox genreBox, keyBox, sortBox, typeBox;
     ChipBar typeChips, selTags; WaveView wave; DragPad dragPad;
+    Card card; std::unique_ptr<juce::TooltipWindow> tips; int shownLook = 0; bool shownEco = false, shownTips = true;
     String noteLine; bool noteBad = false; int pending = 0;
     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
     std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0, refreshCost = 0, lastCountShown = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
@@ -354,7 +395,7 @@ private:
     }
     void layout()
     {
-        guide.setBounds(900, 20, 90, 34); about.setBounds(1000, 20, 130, 34);
+        guide.setBounds(794, 20, 90, 34); settings.setBounds(892, 20, 100, 34); about.setBounds(1000, 20, 130, 34);
         for (int i = 0; i < 3; ++i) tabs[i]->setBounds(14 + i * 372, 90, 368, 32);
         body.setBounds(0, kBodyY, kContentW, kBaseH - kBodyY);
         const int lx = 14, lw = 230, cx = cx0, cw = 600, rx = 874, rw = 252;
@@ -375,12 +416,47 @@ private:
         for (auto* x : std::initializer_list<juce::Component*> { &typeChips, &search, &genreBox, &keyBox, &sortBox, &favOnly, &table }) x->setVisible(lib);
         stemsPane.setVisible(t == 1); splicePane.setVisible(t == 2); updatePanes(); body.repaint();
     }
+    // ----- cards and preferences -----
+    void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
+    static void web(const char* url) { juce::URL(url).launchInDefaultBrowser(); }
+    void showSettings()
+    {
+        auto later = [this](std::function<void()> f) { return [this, f] { juce::Component::SafePointer<CATalogEditor> sp(this); juce::MessageManager::callAsync([sp, f] { if (sp == nullptr) return; f(); sp->proc.savePrefs(); sp->applyPrefs(); sp->showSettings(); }); }; };      // the button that was clicked is rebuilt
+        Card::Row look { "Look", "The wood, the cat and the level meter colours stay the same in every look.", {}, proc.prefs.look }; for (int i = 0; i < (int) looks::all().size(); ++i) look.buttons.push_back({ looks::all()[(size_t) i].name, later([this, i] { proc.prefs.look = i; }) });
+        show("Settings", { look, { "Info bubbles", "A short explanation when you rest the mouse on a control for a second.", { { "On", later([this] { proc.prefs.bubbles = true; }) }, { "Off", later([this] { proc.prefs.bubbles = false; }) } }, proc.prefs.bubbles ? 0 : 1 },
+                           { "Eco mode", "Fewer screen updates, less work for your computer. The sound is not affected.", { { "Off", later([this] { proc.prefs.eco = false; }) }, { "On", later([this] { proc.prefs.eco = true; }) } }, proc.prefs.eco ? 1 : 0 } });
+    }
+    void showGuide()
+    {
+        show("Quick guide", { { "Your sounds", "Import folder adds a folder with everything in it. Click a sound to hear it, double click to mark it as a favourite, drag it to your DAW with Drag to DAW.", {}, -1 },
+                              { "Find them", "Pick a folder, tags or a type, or type words in the search box: name, tag, key or BPM. Type, BPM and key are guesses; you can correct the type.", {}, -1 },
+                              { "Listen", CATalogProcessor::isEffect ? "The preview is added on top of the track. Pitch and Sync change speed and pitch together, like tape." : "Play, or use your keyboard: C3 is the original pitch. Pitch and Sync change speed and pitch together, like tape.", {}, -1 },
+                              { "Splice", "Opens in a window of its own. Your downloads can land in the Library by themselves: see the Splice tab.", {}, -1 },
+                              { "Window", "Drag any edge or corner to resize it. Double click the wood for the normal size.", {}, -1 } });
+    }
+    void showAbout()
+    {
+        show("About & Support", { { String(CATalogProcessor::isEffect ? "CATalog FX " : "CATalog ") + JucePlugin_VersionString, "A sample manager by Studio 87. Free and open source (AGPL-3.0-or-later). It collects nothing and never goes online by itself: only the buttons that open a page use your browser.", {}, -1 },
+                                  { "Updates", "", { { "Open Gear Updater", [] { web("studio87://open"); } }, { "Open on GitHub", [] { web("https://github.com/SpeakingColors/CATalog"); } } }, -1 },
+                                  { "Support", "If it helps your music, a coffee keeps new plugins coming.", { { "Ko-fi", [] { web("https://ko-fi.com/studio87"); } } }, -1 } });
+    }
+    void applyPrefs()
+    {
+        looks::index() = shownLook = proc.prefs.look; laf.refresh(); sendLookAndFeelChange();
+        if (proc.prefs.bubbles) { if (tips == nullptr) tips = std::make_unique<juce::TooltipWindow>(this, 1000); } else tips = nullptr;
+        gate.start(proc.prefs.eco ? 8 : 20); shownEco = proc.prefs.eco; shownTips = proc.prefs.bubbles;
+        for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) { l->setColour(juce::ListBox::backgroundColourId, kField); l->setColour(juce::ListBox::outlineColourId, kEdge); }
+        for (auto* t : { &search, &addTag }) { t->setColour(juce::TextEditor::backgroundColourId, kField); t->applyFontToAllText(sans(15.f)); t->applyColourToAllText(kText); t->setTextToShowWhenEmpty(t == &search ? "Search names, tags, type..." : "+ tag", kDim); }
+        repaint(); content.repaint();
+    }
     void updatePanes()
     {
         auto* s = selected(); stems.clear(); if (s) stems = proc.library.stemsOf(*s); stemsPane.title = s ? String(s->name) : String(); stemsPane.found.clear();
         if (s) for (auto& st : stems) { auto* o = proc.library.byRel(st.rel); stemsPane.found.push_back({ String(st.kind), o ? juce::File(String(o->path)).getFileName() : String(st.rel), String(st.rel) }); }
         stemsPane.repaint();
         splicePane.status = proc.watchFolder.isDirectory() ? "Watching: " + proc.watchFolder.getFullPathName() : String("No Splice save folder chosen yet.");
+        splicePane.collectB.setToggleState(proc.collecting(), juce::dontSendNotification);
+        splicePane.status2 = proc.collecting() ? "Bringing in new sounds from " + CATalogProcessor::downloads().getFullPathName() + (proc.collected() > 0 ? ": " + String(proc.collected()) + " so far" : String(" while this window is open")) : String("Downloads stay where your browser puts them.");
         splicePane.names.clear(); if (proc.watchFolder.isDirectory()) { const auto wf = proc.watchFolder.getFullPathName().toStdString(); for (auto& sm : proc.library.samples) if (sm.path.compare(0, wf.size(), wf) == 0) splicePane.names.push_back(String(sm.rel)); std::sort(splicePane.names.begin(), splicePane.names.end()); }
         splicePane.repaint();
     }
@@ -391,6 +467,7 @@ private:
         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
         if (fresh || (dirty && t - lastRefresh > juce::jmax((juce::uint32) 900, refreshCost * 15))) { dirty = false; refresh(); lastRefresh = juce::Time::getMillisecondCounter(); refreshCost = lastRefresh - t; }
         if (proc.scanning() && t - lastCountShown > 200) { lastCountShown = t; makeStatus(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+        if (proc.prefs.look != looks::index() || proc.prefs.look != shownLook || proc.prefs.eco != shownEco || proc.prefs.bubbles != shownTips) applyPrefs();      // changed in another CATalog window
         if (proc.loadFinished()) { String path; const auto c = proc.takeLoaded(path); if (auto* sel = selected()) if (path == String(sel->path)) showWave(c.get()); }
     }
     void tick()                        // meters and lights: only while you can see them
@@ -468,12 +545,12 @@ private:
             g.drawText("BPM", cx0 + colBpm, ty, 50, 16, juce::Justification::left); g.drawText("KEY", cx0 + colKey, ty, 50, 16, juce::Justification::left); g.drawText("LENGTH", cx0 + colLen, ty, 70, 16, juce::Justification::left); g.drawText("TAGS", cx0 + colTags, ty, 80, 16, juce::Justification::left);
         }
         lab("PREVIEW", 874, 88);
-        auto cap = [&](int x, int y, const String& name, const String& val) { g.setColour(kDim); g.setFont(sans(11.f, true)); g.drawText(name, x, y + 4, 80, 14, juce::Justification::left); g.setColour(kGreen); g.setFont(mono(13.f)); g.drawText(val, x, y + 20, 80, 16, juce::Justification::left); };
+        auto cap = [&](int x, int y, const String& name, const String& val) { g.setColour(kDim); g.setFont(sans(11.f, true)); g.drawText(name, x, y + 4, 80, 14, juce::Justification::left); g.setColour(kAcc); g.setFont(mono(13.f)); g.drawText(val, x, y + 20, 80, 16, juce::Justification::left); };
         cap(874 + 50, 332, "PITCH", String(juce::roundToInt(pitchS.getValue())) + " st"); cap(874 + 126 + 50, 332, "VOLUME", String(volS.getValue(), 1) + " dB"); cap(874 + 50, 384, "TEMPO", String(bpmS.getValue(), 1));
         { auto* sm = selected(); const String note = !syncB.getToggleState() ? String() : (sm && sm->bpm > 0 ? "speed x" + String(proc.currentRate(), 2) : String("no BPM on this sample")); g.setColour(kDim); g.setFont(sans(11.f)); g.drawText(note, 874 + 126, 424, 126, 12, juce::Justification::left); }
         if (auto* s = selected())
         {
-            g.setColour(kGreen); g.setFont(mono(15.f)); g.drawText(String(s->name), 874, 104, 252, 20, juce::Justification::left, true);
+            g.setColour(kAcc); g.setFont(mono(15.f)); g.drawText(String(s->name), 874, 104, 252, 20, juce::Justification::left, true);
             const auto& st = stems; g.setColour(kDim); g.setFont(sans(12.f)); juce::String t;
             if (st.empty()) t = "Stems: none found next to this file."; else { t = "Stems found: "; for (auto& x : st) t << x.kind << " "; t << "(Stems tab)"; }
             g.drawFittedText(t, 874, 676, 252, 28, juce::Justification::topLeft, 2);
@@ -481,7 +558,7 @@ private:
             lab("TAGS ON THIS SAMPLE", 874, 488);
             for (int i = 0; i < 5; ++i) { juce::Path sp; sp.addStar({ (float) (874 + 138 + i * 22 + 10), 609.f }, 5, 4.f, 9.f); if (i < s->rating) { g.setColour(kGold); g.fillPath(sp); } else { g.setColour(kEdge); g.strokePath(sp, juce::PathStrokeType(1.f)); } }
         }
-        if (noteLine.isNotEmpty()) { g.setColour(noteBad ? kGold : kGreen); g.setFont(sans(14.f, true)); g.drawFittedText(noteLine, 14, 710, 844, 30, juce::Justification::centredLeft, 2); }
+        if (noteLine.isNotEmpty()) { g.setColour(noteBad ? kGold : kAcc); g.setFont(sans(14.f, true)); g.drawFittedText(noteLine, 14, 710, 844, 30, juce::Justification::centredLeft, 2); }
         else { g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("Hover a control for help", 14, 722, 700, 16, juce::Justification::left); }
     }
     void mouseUp(const juce::MouseEvent& e) override
