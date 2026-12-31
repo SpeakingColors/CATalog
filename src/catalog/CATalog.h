@@ -13,7 +13,6 @@
 #include "../core/Library.h"
 #include <utility>
 #include "Player.h"
-#include "SpliceLink.h"
 #ifndef CATALOG_FX
  #define CATALOG_FX 0
 #endif
@@ -50,16 +49,11 @@ public:
     const Note& note() const { return lastNote; }          // what happened to the last folder you added, for the screen
     int foundSoFar() const { return progress.found.load(); }   // sounds found while folders are being read
     bool takeSwapped() { return std::exchange(swapped, false); }   // the library was replaced: every pointer into the old one is gone
-    void setWatchFolder(const juce::File& dir);            // e.g. the folder Splice saves into; looked at every 5 seconds while the window is open
-    void checkWatchNow() { nextWatch = 0; }
     bool scanning() const { return scans.load() > 0; }     // folders are being read
-    bool openSplice() const;                               // the Splice app if installed, otherwise the site in a window of its own; never handles a login
-    void setCollect(bool on);                              // bring sounds you download in the browser into the Splice folder, while a CATalog window is open
-    bool collecting() const { return collect; } int collected() const { return collectedCount; } static juce::File downloads() { return splice::downloads(); }
     struct Prefs { int look = 0; bool bubbles = true, eco = false; } prefs;      // shared by every CATalog; saved with savePrefs()
     void savePrefs() { saveSettings(); settingsStamp = stampOf("settings.txt"); }
     void saveMeta();
-    catalog::Library library; juce::File watchFolder;
+    catalog::Library library; juce::File watchFolder;      // set by older versions (the Splice tab): still looked at every 5 seconds while the window is open
 
     // ----- preview -----
     void select(const catalog::Sample& s, bool play);      // loads the sample in the background, then plays it if asked
@@ -89,7 +83,7 @@ private:
     std::string watchSig;
     std::atomic<bool> quit { false }, analysing { false }, watching { false }; std::atomic<int> scans { 0 }, loadId { 0 };
     std::mutex results; std::unique_ptr<catalog::Library> scanned; std::vector<Heard> heard; std::string newSig; bool sigReady = false; ClipPtr loaded; juce::String loadedPath; std::atomic<bool> loadedNew { false };
-    bool collect = false; int collectedCount = 0; juce::Time collectSince; splice::Collector collector; juce::int64 nextCollect = 0; static juce::String stampOf(const char* name);
+    static juce::String stampOf(const char* name);
     juce::StringArray fromProject; std::atomic<bool> projectFolder { false };
     std::atomic<float> peakL { 0.f }, peakR { 0.f }; std::atomic<double> seenBpm { 0.0 }, rate { 1.0 };
     float lastGain = -1.f;   // audio thread only: gain at the end of the previous block (negative = not set yet)

@@ -13,6 +13,7 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 - Drag to DAW puts the selected sample on a track.
 - Your folders are read in the background when you open the window. The first time, a big library takes a while to analyse; what was heard is remembered for next time.
 - While folders are read you see how many sounds were found so far. A big library on a hard disk can take a few minutes. At the end CATalog says what was added, or why nothing was.
+- Sounds you download with Splice are normal files: import the folder where Splice keeps them, like any other. New files are found each time you open the window; import the same folder again to look right away.
 
 # Settings
 - Look: CATalog Green, Neon Navy, Purple Soda Pop or PurrOne Charcoal. Every CATalog window follows.
@@ -25,11 +26,6 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 # Auto-detect
 - BPM and key come from the file name when it says so, otherwise from the audio itself. Type comes from file and folder words first, then from the sound. Genre only comes from words in file or folder names. These are estimates: you can fix a wrong type and it is remembered.
 - Your tags, favourites, ratings and fixes are kept in a plain text file and survive rescans, also when a drive is not plugged in.
-
-# Splice
-- Splice opens in a window of its own: the Splice app if you have it, otherwise splice.com in your browser without tabs and address bar (Brave, Chrome, Chromium, Edge and Vivaldi; other browsers and store versions of DAWs open a normal tab). You sign in there, never in CATalog. Splice does not allow other apps to show its site inside them.
-- Choose Splice save folder: the folder where your Splice sounds live. CATalog watches it and picks up new files.
-- Bring my downloads in: while it is on and a CATalog window is open, every new sound file (wav, aiff, flac, mp3, mid) that lands in your downloads folder is moved to the Splice save folder and shows up in the Library. That means every sound you download, not only those from Splice. Older files and other kinds of files are left alone, and nothing is overwritten.
 
 # Stems
 - If stem files sit next to a loop (names like Loop_drums, Loop_bass, or a Loop stems folder), they are listed under the selected loop. CATalog does not split audio into stems.

@@ -80,7 +80,7 @@ void CATalogProcessor::addRoot(const juce::File& f) { const auto p = f.getFullPa
 void CATalogProcessor::saveSettings() const
 {
     juce::String t; for (auto& r : wanted) t << "root\t" << juce::String(r) << "\n"; if (watchFolder != juce::File()) t << "watch\t" << watchFolder.getFullPathName() << "\n";
-    t << "look\t" << prefs.look << "\nbubbles\t" << (prefs.bubbles ? 1 : 0) << "\neco\t" << (prefs.eco ? 1 : 0) << "\ncollect\t" << (collect ? 1 : 0) << "\n";
+    t << "look\t" << prefs.look << "\nbubbles\t" << (prefs.bubbles ? 1 : 0) << "\neco\t" << (prefs.eco ? 1 : 0) << "\n";
     const auto f = dataFile("settings.txt"); f.getParentDirectory().createDirectory(); f.replaceWithText(t);
 }
 void CATalogProcessor::readSettings()
@@ -88,7 +88,6 @@ void CATalogProcessor::readSettings()
     const auto file = dataFile("settings.txt"); settingsStamp = stamp(file); juce::StringArray lines; lines.addLines(file.loadFileAsString());
     for (auto& l : lines) { const auto tab = l.indexOfChar('\t'); if (tab < 0) continue; const auto k = l.substring(0, tab), v = l.substring(tab + 1);
         if (k == "look") prefs.look = juce::jlimit(0, 3, v.getIntValue()); else if (k == "bubbles") prefs.bubbles = v.getIntValue() != 0; else if (k == "eco") prefs.eco = v.getIntValue() != 0;
-        else if (k == "collect") { const bool on = v.getIntValue() != 0; if (on && ! collect) collectSince = juce::Time::getCurrentTime(); collect = on; }
         if (! juce::File::isAbsolutePath(v)) continue; if (k == "root") addRoot(juce::File(v)); else if (k == "watch") watchFolder = juce::File(v); }
 }
 void CATalogProcessor::open()
@@ -109,14 +108,6 @@ void CATalogProcessor::importFolder(const juce::File& dir)
     { lastNote = { path == root ? "\"" + dir.getFileName() + "\" is already in your library. Looking again for new sounds." : "\"" + dir.getFileName() + "\" is already in your library, inside \"" + juce::File(juce::String(r)).getFileName() + "\". Looking again for new sounds.", false }; scan(true); return; }
     addRoot(dir); saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); lastNote = {}; adding = dir.getFileName(); countBefore = library.samples.size(); scan(false);
 }
-void CATalogProcessor::setWatchFolder(const juce::File& dir)
-{
-    using L = catalog::Library; open(); readSettings(); if (! dir.isDirectory()) { lastNote = { "CATalog cannot open this folder: " + dir.getFullPathName(), true }; return; }
-    watchFolder = dir; watchSig.clear(); bool known = false; const auto path = L::canonical(dir.getFullPathName().toStdString()); for (auto& r : wanted) known = known || L::isInside(path, L::canonical(r));
-    if (! known) addRoot(dir);      // inside a folder you already have: just watch it
-    saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); scan(false); nextWatch = 0;
-}
-
 // Reads the folders on a copy of the library, off the screen's thread. poll() swaps it in when it is ready.
 void CATalogProcessor::scan(bool lookAgain)
 {
@@ -174,10 +165,6 @@ bool CATalogProcessor::poll()
     if (heardUnsaved && ((ears.empty() && ! analysing.load()) || t > nextHeardSave)) { nextHeardSave = t + 30000; heardUnsaved = false; dataFile("x").getParentDirectory().createDirectory(); library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
     if (gotSig) { if (! watchSig.empty() && sig != watchSig) scan(true); watchSig = sig; }
     if (! scanning() && ! analysing.load()) analyseSome();
-    if (collect && t > nextCollect)      // a rename on the same drive is instant; on another drive the file is copied first
-    {
-        nextCollect = t + 2000; if (const auto got = collector.look(splice::downloads(), watchFolder, collectSince); ! got.isEmpty()) { collectedCount += got.size(); lastNote = { got.size() == 1 ? "From Splice: \"" + got[0] + "\" is in your library." : "From Splice: " + juce::String(got.size()) + " new sounds are in your library.", false }; scan(true); changed = true; }
-    }
     if (t > nextWatch && ! watching.load() && watchFolder != juce::File())
     {
         nextWatch = t + 5000; watching = true; const auto dir = watchFolder.getFullPathName().toStdString();
@@ -190,21 +177,6 @@ bool CATalogProcessor::poll()
     }
     return changed;
 }
-void CATalogProcessor::setCollect(bool on)
-{
-    open(); readSettings(); collect = on && watchFolder.isDirectory(); collectSince = juce::Time::getCurrentTime(); collector.seen.clear(); collectedCount = 0; saveSettings(); settingsStamp = stampOf("settings.txt");
-    if (on && ! collect) lastNote = { "Choose the Splice save folder first: that is where your downloads go.", true };
-}
-bool CATalogProcessor::openSplice() const
-{
-   #if JUCE_WINDOWS
-    for (auto base : { juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getParentDirectory().getChildFile("Local/Programs/Splice/Splice.exe"), juce::File("C:/Program Files/Splice/Splice.exe") }) if (base.existsAsFile()) return base.startAsProcess();
-   #elif JUCE_MAC
-    if (juce::File("/Applications/Splice.app").exists()) return juce::File("/Applications/Splice.app").startAsProcess();
-   #endif
-    return splice::openSite();          // not installed: the site in a window of its own; you sign in there yourself
-}
-
 // ----- what the DAW saves with your project -----
 void CATalogProcessor::getStateInformation(juce::MemoryBlock& dest)
 {

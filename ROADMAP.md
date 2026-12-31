@@ -9,7 +9,7 @@ Sample manager.
 - [x] JUCE app / plugin shell with folder choice, search and audition, CI (core tests, configure, build)
 
 ## Next
-- [x] Four looks, Settings, Guide and About cards, info bubbles, Splice in its own window (v0.3.0)
+- [x] Four looks, Settings, Guide and About cards, info bubbles; Splice tab removed (v0.3.0)
 - [ ] Doubles page and Missing samples page (mockup approved, to build)
 - [ ] Try it on a real sample folder; tune the name guesses
 - [ ] Tune type, BPM and key analysis on real sample libraries

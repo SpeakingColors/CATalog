@@ -1,4 +1,4 @@
-// CATalog window, built from docs/mockup/catalog.html: header, three tabs (Library, Stems, Splice), folder and tag lists, type chips, search
+// CATalog window, built from docs/mockup/catalog.html: header, two tabs (Library, Stems), folder and tag lists, type chips, search
 // and filters, the sample table, and the preview panel (waveform, spectrum, play, loop, auto-play, pitch, volume, tempo sync, level meter,
 // type, tags, favourite, rating, drag to the DAW). Fixed aspect ratio, resizable from every corner and edge, wood cheeks.
 // Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), Add files, the Doubles and Missing samples tabs.
@@ -180,31 +180,6 @@ private:
     std::vector<std::pair<juce::Rectangle<int>, String>> rects;
 };
 
-// Splice tab. Their terms do not allow other apps to show the site inside themselves, so it opens in a window of its own; the sounds come here.
-class SplicePane : public juce::Component
-{
-public:
-    Pill openB { "Open Splice" }, chooseB { "Choose Splice save folder" }, checkB { "Check now" }, collectB { "Bring my downloads in" };
-    String status, status2; std::vector<String> names;
-    SplicePane() { for (auto* b : { &openB, &chooseB, &checkB, &collectB }) addAndMakeVisible(*b); }
-    void resized() override { openB.setBounds(18, 132, 130, 34); chooseB.setBounds(156, 132, 216, 34); collectB.setBounds(380, 132, 202, 34); checkB.setBounds(getWidth() - 118, 246, 100, 28); }
-    void paint(Graphics& g) override
-    {
-        g.setColour(kPanel); g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.f); g.setColour(kEdge); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4.f, 1.f);
-        g.setColour(kTitle); g.setFont(sans(17.f, true)); g.drawText("SPLICE", 18, 14, 300, 22, juce::Justification::left);
-        const char* steps[] = { "Choose the folder where your Splice sounds live.", "Open Splice: it opens in its own window. Sign in there, never here.", "Switch on Bring my downloads in. What you download shows up in your Library." };
-        for (int i = 0; i < 3; ++i) { const int y = 42 + i * 26; g.setColour(kGold); g.setFont(mono(14.f)); g.drawText(String(i + 1), 18, y, 18, 22, juce::Justification::left); g.setColour(kText); g.setFont(sans(15.f)); g.drawText(steps[i], 38, y, getWidth() - 56, 22, juce::Justification::left, true); }
-        g.setColour(status.startsWith("Watching") ? kAcc : kDim); g.setFont(sans(13.f)); g.drawText(status, 18, 176, getWidth() - 36, 20, juce::Justification::left, true); g.setColour(collectB.getToggleState() ? kAcc : kDim); g.drawText(status2, 18, 196, getWidth() - 36, 20, juce::Justification::left, true);
-        g.setColour(kDim); g.setFont(sans(12.f)); g.drawText("Why its own window? Splice does not allow other apps to show its site inside them.", 18, 218, getWidth() - 36, 18, juce::Justification::left, true);
-        g.setColour(kTitle); g.setFont(sans(13.f, true)); g.drawText("SOUNDS IN THIS FOLDER", 18, 251, 300, 18, juce::Justification::left);
-        g.setColour(kField); g.fillRect(18, 280, getWidth() - 36, getHeight() - 298); g.setColour(kEdge); g.drawRect(18, 280, getWidth() - 36, getHeight() - 298, 1);
-        g.setColour(kText); g.setFont(sans(13.f)); const int rowsFit = (getHeight() - 298 - 8) / 20;
-        if (names.empty()) { g.setColour(kDim); g.drawText("Nothing here yet.", 28, 284, getWidth() - 56, 20, juce::Justification::left); }
-        for (int i = 0; i < (int) names.size() && i < rowsFit - ((int) names.size() > rowsFit ? 1 : 0); ++i) g.drawText(names[(size_t) i], 28, 284 + i * 20, getWidth() - 56, 20, juce::Justification::left, true);
-        if ((int) names.size() > rowsFit) { g.setColour(kDim); g.drawText("... and " + String((int) names.size() - rowsFit + 1) + " more, see the Library", 28, 284 + (rowsFit - 1) * 20, getWidth() - 56, 20, juce::Justification::left); }
-    }
-};
-
 // Guide, Settings and About open inside the window, in the window's own look. Click beside the card or press Escape to close it.
 class Card : public juce::Component
 {
@@ -246,12 +221,12 @@ public:
     {
         setLookAndFeel(&laf); addAndMakeVisible(content); content.addAndMakeVisible(body); auto& c = body;
         for (auto* b : { &guide, &settings, &about }) content.addAndMakeVisible(*b);
-        const char* tn[] = { "Library", "Stems", "Splice" };
-        for (int i = 0; i < 3; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
+        const char* tn[] = { "Library", "Stems" };
+        for (int i = 0; i < 2; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
         tabs[0]->setToggleState(true, juce::dontSendNotification);
         for (auto* b : { &importB, &playB, &loopB, &autoB, &syncB, &favB }) c.addAndMakeVisible(*b);
         for (auto* s : { &pitchS, &volS, &bpmS }) { c.addAndMakeVisible(*s); s->setSliderStyle(juce::Slider::RotaryVerticalDrag); s->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0); }
-        c.addAndMakeVisible(spectrum); c.addAndMakeVisible(level); c.addAndMakeVisible(stemsPane); c.addAndMakeVisible(splicePane);
+        c.addAndMakeVisible(spectrum); c.addAndMakeVisible(level); c.addAndMakeVisible(stemsPane);
         spectrum.source = [this](float* d, int n) { proc.copyRecent(d, n); }; spectrum.setTooltip("What is playing right now: frequency from 30 Hz to 16 kHz, level in dB.");
         level.setTooltip("Output level, left and right.");
         pitchS.setRange(-12.0, 12.0, 1.0); pitchS.setValue(proc.pitchSt.load()); pitchS.setDoubleClickReturnValue(true, 0.0); pitchS.setTooltip("Pitch in semitones. Like tape: the sample also gets faster or slower.");
@@ -265,12 +240,6 @@ public:
         autoB.setTooltip("Play a sample as soon as you select it.");
         syncB.onClick = [this] { proc.syncOn = syncB.getToggleState(); body.repaint(); }; autoB.onClick = [this] { proc.autoPlay = autoB.getToggleState(); };
         stemsPane.onPlay = [this](const String& rel) { if (auto* s = proc.library.byRel(rel.toStdString())) { proc.sampleBpm = (float) s->bpm; stemPlaying = true; proc.select(*s, true); } };
-        splicePane.openB.onClick = [this] { proc.openSplice(); };
-        splicePane.chooseB.onClick = [this] { pick("Pick the folder Splice saves into", [this](const juce::File& f) { proc.setWatchFolder(f); refresh(); }); };
-        splicePane.checkB.onClick = [this] { proc.checkWatchNow(); };
-        splicePane.openB.setTooltip("Opens the Splice app if you have it, otherwise splice.com in a window of its own, without tabs. You sign in and download there."); splicePane.chooseB.setTooltip("Choose the folder where your Splice sounds live. CATalog watches it and picks up new files.");
-        splicePane.collectB.setTooltip("While this is on and a CATalog window is open, every new sound file that lands in your downloads folder is moved to the Splice save folder and shows up in the Library."); splicePane.collectB.onClick = [this] { proc.setCollect(! proc.collecting()); updatePanes(); makeStatus(); };
-        splicePane.checkB.setTooltip("Look at the folder now instead of waiting for the next automatic check.");
         for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) c.addAndMakeVisible(*l);
         for (auto* x : { &search }) c.addAndMakeVisible(*x);
         for (auto* cb : { &genreBox, &keyBox, &sortBox, &typeBox }) c.addAndMakeVisible(*cb);
@@ -363,7 +332,7 @@ private:
     CATalogProcessor& proc; s87::SodaLook laf; juce::ComponentBoundsConstrainer constrainer; catui::RenderGate gate;
     struct Content : juce::Component { CATalogEditor& o; explicit Content(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintContent(g); } } content { *this };
     Pill guide { "Guide" }, settings { "Settings" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
-    std::unique_ptr<Pill> tabs[3]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane; SplicePane splicePane;
+    std::unique_ptr<Pill> tabs[2]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane;
     struct Body : juce::Component { CATalogEditor& o; explicit Body(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintBody(g); } } body { *this };
     struct Table : juce::ListBox      // an empty table says what is going on, in big letters
     {
@@ -396,14 +365,14 @@ private:
     void layout()
     {
         guide.setBounds(794, 20, 90, 34); settings.setBounds(892, 20, 100, 34); about.setBounds(1000, 20, 130, 34);
-        for (int i = 0; i < 3; ++i) tabs[i]->setBounds(14 + i * 372, 90, 368, 32);
+        for (int i = 0; i < 2; ++i) tabs[i]->setBounds(14 + i * 558, 90, 554, 32);
         body.setBounds(0, kBodyY, kContentW, kBaseH - kBodyY);
         const int lx = 14, lw = 230, cx = cx0, cw = 600, rx = 874, rw = 252;
         importB.setBounds(lx, 106, lw, 34);
         folderList.setBounds(lx, 170, lw, 344); tagList.setBounds(lx, 546, lw, 160);
         typeChips.setBounds(cx, 106, cw, 50); search.setBounds(cx, 160, 200, 28); genreBox.setBounds(cx + 208, 160, 110, 28); keyBox.setBounds(cx + 324, 160, 80, 28); sortBox.setBounds(cx + 410, 160, 90, 28); favOnly.setBounds(cx + 506, 160, 94, 28);
         table.setBounds(cx, 226, cw, 480);
-        stemsPane.setBounds(cx, 92, cw, 614); splicePane.setBounds(cx, 92, cw, 614);
+        stemsPane.setBounds(cx, 92, cw, 614);
         wave.setBounds(rx, 128, rw, 90); playB.setBounds(rx, 226, 72, 30); loopB.setBounds(rx + 78, 226, 64, 30); autoB.setBounds(rx + 148, 226, 104, 30);
         spectrum.setBounds(rx, 262, rw, 62);
         pitchS.setBounds(rx, 332, 44, 44); volS.setBounds(rx + 126, 332, 44, 44); bpmS.setBounds(rx, 384, 44, 44); syncB.setBounds(rx + 126, 392, 80, 30);
@@ -414,7 +383,7 @@ private:
     {
         tab = t; const bool lib = t == 0;
         for (auto* x : std::initializer_list<juce::Component*> { &typeChips, &search, &genreBox, &keyBox, &sortBox, &favOnly, &table }) x->setVisible(lib);
-        stemsPane.setVisible(t == 1); splicePane.setVisible(t == 2); updatePanes(); body.repaint();
+        stemsPane.setVisible(t == 1); updatePanes(); body.repaint();
     }
     // ----- cards and preferences -----
     void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
@@ -431,7 +400,6 @@ private:
         show("Quick guide", { { "Your sounds", "Import folder adds a folder with everything in it. Click a sound to hear it, double click to mark it as a favourite, drag it to your DAW with Drag to DAW.", {}, -1 },
                               { "Find them", "Pick a folder, tags or a type, or type words in the search box: name, tag, key or BPM. Type, BPM and key are guesses; you can correct the type.", {}, -1 },
                               { "Listen", CATalogProcessor::isEffect ? "The preview is added on top of the track. Pitch and Sync change speed and pitch together, like tape." : "Play, or use your keyboard: C3 is the original pitch. Pitch and Sync change speed and pitch together, like tape.", {}, -1 },
-                              { "Splice", "Opens in a window of its own. Your downloads can land in the Library by themselves: see the Splice tab.", {}, -1 },
                               { "Window", "Drag any edge or corner to resize it. Double click the wood for the normal size.", {}, -1 } });
     }
     void showAbout()
@@ -454,11 +422,6 @@ private:
         auto* s = selected(); stems.clear(); if (s) stems = proc.library.stemsOf(*s); stemsPane.title = s ? String(s->name) : String(); stemsPane.found.clear();
         if (s) for (auto& st : stems) { auto* o = proc.library.byRel(st.rel); stemsPane.found.push_back({ String(st.kind), o ? juce::File(String(o->path)).getFileName() : String(st.rel), String(st.rel) }); }
         stemsPane.repaint();
-        splicePane.status = proc.watchFolder.isDirectory() ? "Watching: " + proc.watchFolder.getFullPathName() : String("No Splice save folder chosen yet.");
-        splicePane.collectB.setToggleState(proc.collecting(), juce::dontSendNotification);
-        splicePane.status2 = proc.collecting() ? "Bringing in new sounds from " + CATalogProcessor::downloads().getFullPathName() + (proc.collected() > 0 ? ": " + String(proc.collected()) + " so far" : String(" while this window is open")) : String("Downloads stay where your browser puts them.");
-        splicePane.names.clear(); if (proc.watchFolder.isDirectory()) { const auto wf = proc.watchFolder.getFullPathName().toStdString(); for (auto& sm : proc.library.samples) if (sm.path.compare(0, wf.size(), wf) == 0) splicePane.names.push_back(String(sm.rel)); std::sort(splicePane.names.begin(), splicePane.names.end()); }
-        splicePane.repaint();
     }
     void timerCallback() override      // library and waveform: also while another window is in front
     {

@@ -199,7 +199,6 @@ footer{display:none!important}
 :root[data-look="2"] { --ground:#060608; --panel:#0b0b0d; --panel-2:#16171b; --line:#2f3038; --line2:#202127; --line3:#44434f; --hover:#202127; --field:#0c0c10; --disp:#06080a; --ink:#ecebf5; --ink-dim:#a9adb8; --cL:#02EBBA; --cAcc:#FFD100; --selbg:#A43DFF38; --selbd:#CD92FE; --seltx:#E1CBF4; --ttl:#E1CBF4; }
 :root[data-look="3"] { --ground:#080808; --panel:#101010; --panel-2:#1b1b1b; --line:#303030; --line2:#1e1e1e; --line3:#4a4a4a; --hover:#262626; --field:#0d0d0d; --disp:#070707; --ink:#f2f2f2; --ink-dim:#a6a6a6; --cL:#f2f2f2; --cAcc:#FFD100; --selbg:#ffffff1f; --selbd:#ffffff; --seltx:#ffffff; --ttl:#ffffff; }
 button[aria-pressed="true"],button.on,.cp .kp.on { background:var(--selbg); border-color:var(--selbd); color:var(--seltx); } .chip.on { background:var(--selbg); border-color:var(--selbd); color:var(--seltx); } .tr.sel,.tree .tn.on,.pj .p.on { background:var(--selbg); color:var(--seltx); } .card h2,.stemmsg h3,.brand b { color:var(--ttl); }
-.spq { display:grid; grid-template-columns:22px minmax(0,1fr); gap:6px 4px; font-size:17px; margin:0 0 12px; } .spq b { color:var(--cAcc); font-family:var(--f-num); font-size:15px; font-weight:500; }
 </style>
 <div id="desk"><div id="frame"><div id="win">
 <div class="unit" id="unit">
@@ -228,16 +227,15 @@ button[aria-pressed="true"],button.on,.cp .kp.on { background:var(--selbg); bord
       <nav class="tabs" role="tablist" id="tabs" aria-label="View">
         <button data-view="lib" data-tip="Your sample library: folders, tags, search and a preview player. Shortcut: 1.">Library</button>
         <button data-view="stems" data-tip="Stem files found next to the selected loop (names like Loop_drums, Loop_bass). Shortcut: 2.">Stems</button>
-        <button data-view="web" data-tip="Pick the folder Splice saves into and watch it. No Splice login in CATalog. Shortcut: 3.">Splice</button>
-        <button data-view="dbl" data-tip="Finds folders and sounds you have twice, lets you listen, and tidies up. Nothing is deleted: removed copies go to a folder you can undo from. Shortcut: 4.">Doubles</button>
-        <button data-view="mis" data-tip="Reads your projects and finds the samples they can no longer find. Your project files are never changed. Shortcut: 5.">Missing samples</button>
+        <button data-view="dbl" data-tip="Finds folders and sounds you have twice, lets you listen, and tidies up. Nothing is deleted: removed copies go to a folder you can undo from. Shortcut: 3.">Doubles</button>
+        <button data-view="mis" data-tip="Reads your projects and finds the samples they can no longer find. Your project files are never changed. Shortcut: 4.">Missing samples</button>
       </nav>
       <section class="main" id="mainRow">
         <aside class="side" aria-label="Folders and tags">
           <h3 class="sh"><span>Import</span></h3>
           <div class="imp"><button id="bAddFolder" class="on" data-tip="Add a folder of samples. Every subfolder inside it is read too, at any depth. Files stay on your computer; in this browser mockup they are read in this tab only and never uploaded.">Import folder</button><button id="bAddFiles" data-tip="Add single audio files.">Add files</button>
             <small>Subfolders are included. You can also drag a folder onto this window.</small><small>Reads wav, aiff, flac, mp3, ogg, m4a and more (the browser decides which it can play).</small><small id="impMsg"></small><small id="anNote" style="color:var(--cAcc)"></small></div>
-          <input type="file" id="dirIn" webkitdirectory multiple hidden><input type="file" id="fileIn" accept="audio/*,.aif,.aiff,.flac,.m4a,.opus,.wma,.caf" multiple hidden><input type="file" id="spIn" webkitdirectory multiple hidden>
+          <input type="file" id="dirIn" webkitdirectory multiple hidden><input type="file" id="fileIn" accept="audio/*,.aif,.aiff,.flac,.m4a,.opus,.wma,.caf" multiple hidden>
           <h3 class="sh"><span>Folders</span></h3>
           <div class="tree" id="tree"></div>
           <h3 class="sh"><span>Tags</span><span id="tagClear" class="lnk" data-tip="Clear the tag filter.">clear</span></h3>
@@ -249,12 +247,6 @@ button[aria-pressed="true"],button.on,.cp .kp.on { background:var(--selbg); bord
           <div class="tbl" id="tbl"></div>
         </div>
         <div class="center" id="vStems" hidden><div class="stemmsg" id="stemMsg"></div></div>
-        <div class="center" id="vWeb" hidden><div class="stemmsg"><h3>Splice</h3>
-          <div class="spq"><b>1</b><span>Choose the folder where your Splice sounds live.</span><b>2</b><span>Open Splice: it opens in its own window. Sign in there, never here.</span><b>3</b><span>Switch on Bring my downloads in. What you download shows up in your Library.</span></div>
-          <div class="rowf"><button id="bSpOpen" class="on" data-tip="Opens the Splice app if you have it, otherwise splice.com in a window of its own, without tabs. You sign in and download there.">Open Splice</button><button id="bSpPick" data-tip="Pick the folder Splice downloads into. Subfolders are included.">Choose Splice save folder</button><button id="bSpWatch" hidden></button><button id="bSpCol" data-tip="While this is on and a CATalog window is open, every new sound file that lands in your downloads folder is moved to the Splice save folder and shows up in the Library.">Bring my downloads in</button><button id="bSpScan" data-tip="Look at the folder now.">Check now</button></div>
-          <div class="spst" id="spStatus"></div>
-          <p style="color:var(--ink-dim);font-size:14px;margin:6px 0">Why its own window? Splice does not allow other apps to show its site inside them.</p><h3 style="margin-top:12px">Sounds in this folder</h3><div class="spl" id="spList"></div>
-          <p class="note" id="spNote" style="color:var(--ink-dim);font-size:13px;margin-top:8px"></p></div></div>
         <div class="center" id="vDbl" hidden></div>
         <div class="center" id="vMis" hidden></div>
         <aside class="prev" aria-label="Preview">
@@ -1012,7 +1004,7 @@ function buildLibrary() {
 }
 function sampleBuf(d) { if (!d.buf) { d.buf = d.gen(); var pk = 0, i; for (i = 0; i < d.buf.length; i++) pk = Math.max(pk, Math.abs(d.buf[i])); if (pk > 0) for (i = 0; i < d.buf.length; i++) d.buf[i] *= 0.9 / pk; } return d.buf; }
 
-/* ===== v2: classification (names + audio), analysis, import, stems, Splice folder ===== */
+/* ===== v2: classification (names + audio), analysis, import, stems ===== */
 var AUDIO_RE = /\.(wav|wave|bwf|aif|aiff|aifc|flac|ogg|oga|opus|mp3|m4a|mp4|aac|wma|caf|w64|webm)$/i;
 var TYPES = ["kick", "snare", "clap", "hat", "perc", "bass", "synth", "stab", "pad", "lead", "vocal", "fx", "loop", "drum loop"];
 function cwords(s) { var w = [], cur = "", c; for (var i = 0; i <= s.length; i++) { c = i < s.length ? s[i] : " "; if (/[A-Za-z0-9]/.test(c)) { if (cur && /[A-Z]/.test(c) && /[a-z]/.test(cur[cur.length - 1])) { w.push(cur.toLowerCase()); cur = ""; } cur += c; } else { if (cur) w.push(cur.toLowerCase()); cur = ""; } } return w; }
@@ -1094,7 +1086,7 @@ function pumpAn() {
   fr.onerror = function () { d.analysed = true; d.anFail = "could not read"; fin(); }; fr.readAsArrayBuffer(d.file);
 }
 function updAn() { var el = $("#anNote"); if (!el) return; var left = ANQ.length + (anBusy ? 1 : 0); el.textContent = left ? "Analysing " + (anDone + 1) + " of " + anTotal + " (BPM, key, type)..." : ""; }
-/* ---- import: folders (every subfolder), loose files, drag and drop, Splice watch folder ---- */
+/* ---- import: folders (every subfolder), loose files, drag and drop ---- */
 function metaKey(d) { return d.rel || d.name; }
 function importItems(items, mode) {
   var have = {}, added = 0, skipped = 0, banks = {}, depth = 0, fresh = []; LIB.forEach(function (d) { have[d.rel || ("::" + d.name)] = 1; });
@@ -1108,7 +1100,7 @@ function importItems(items, mode) {
   fresh.forEach(queueAn);
   var nb = Object.keys(banks).length, msg = added ? "Added " + added + " sample" + (added === 1 ? "" : "s") + " from " + nb + " folder" + (nb === 1 ? "" : "s") + (depth > 0 ? ", subfolders down to level " + depth + " included" : "") + "." : (items.length ? "Nothing new: those files are already in the library." : "No files found.");
   if (skipped) msg += " " + skipped + " non-audio file" + (skipped === 1 ? "" : "s") + " skipped.";
-  IMPMSG = msg; var el = $("#impMsg"); if (el) el.textContent = msg; renderTree(); renderChips(); renderTbar(); renderTable(); renderSplice(); return added;
+  IMPMSG = msg; var el = $("#impMsg"); if (el) el.textContent = msg; renderTree(); renderChips(); renderTbar(); renderTable(); return added;
 }
 var IMPMSG = "";
 function guessBpmJs(name) { var s = name.toLowerCase(), m = s.match(/(?:^|[^0-9])(\d{2,3})[ _\-]?bpm/) || s.match(/bpm[ _\-]?(\d{2,3})(?!\d)/); if (m) { var v = +m[1]; if (v >= 60 && v <= 200) return v; } return 0; }
@@ -1246,31 +1238,6 @@ window.addEventListener("drop", async function (e) {
   if (ens.length && ens.every(Boolean)) { for (var i = 0; i < ens.length; i++) await walkEntry(ens[i], ens[i].isFile ? "Loose files/" : "", out); } else out = files.map(function (f) { return { file: f, rel: "Loose files/" + f.name }; });
   importItems(out);
 });
-/* ---------- Splice tab: save folder + watch, no login ---------- */
-var SP = { handle: null, name: "", watching: false, last: "", timer: null, files: 0 };
-try { var sp0 = JSON.parse(localStorage.getItem("catalog.splice.v1") || "{}"); SP.name = sp0.name || ""; SP.watching = !!sp0.watching && false; } catch (e) { }
-function spSave() { try { localStorage.setItem("catalog.splice.v1", JSON.stringify({ name: SP.name, watching: SP.watching })); } catch (e) { } }
-function renderSplice() {
-  var n = SP.name ? LIB.filter(function (d) { return d.bank === SP.name; }) : [], can = !!window.showDirectoryPicker;
-  $("#spStatus").innerHTML = SP.name ? "Save folder: <b>" + esc(SP.name) + "</b> · " + n.length + " sample" + (n.length === 1 ? "" : "s") + " imported · Watching: <b>" + (SP.watching ? "on" : "off") + "</b>" : "No Splice save folder chosen yet.";
-  $("#bSpWatch").setAttribute("aria-pressed", String(SP.watching)); $("#bSpWatch").disabled = !SP.name || (!SP.handle); $("#bSpScan").disabled = !SP.name;
-  $("#spList").innerHTML = n.length ? n.slice(-30).reverse().map(function (d) { return "<div><span>" + esc(d.name) + "</span><small>" + esc(d.folder) + "</small></div>"; }).join("") : '<div><small>Nothing imported yet.</small></div>';
-}
-async function spScan() {
-  if (!SP.handle) { $("#spIn").click(); return; }
-  try { var out = []; await walkHandle(SP.handle, SP.handle.name + "/", out); var sig = out.length + ":" + out.map(function (o) { return o.file.lastModified; }).reduce(function (a, b) { return Math.max(a, b); }, 0); if (sig !== SP.last) { SP.last = sig; var n = importItems(out); if (n) IMPMSG = "Splice folder: " + n + " new sample" + (n === 1 ? "" : "s") + "."; $("#impMsg").textContent = IMPMSG; } } catch (e) { $("#spStatus").textContent = "Cannot read that folder any more. Choose it again."; }
-  renderSplice();
-}
-function spTimer() { clearInterval(SP.timer); SP.timer = null; if (SP.watching && SP.handle) SP.timer = setInterval(spScan, 4000); }
-$("#bSpOpen").addEventListener("click", function () { window.open("https://splice.com/sounds", "splice", "popup,width=1100,height=800,noopener"); });
-$("#bSpPick").addEventListener("click", async function () {
-  if (window.showDirectoryPicker) { try { var h = await window.showDirectoryPicker(); SP.handle = h; SP.name = h.name; SP.last = ""; SP.watching = true; spSave(); spTimer(); await spScan(); } catch (e) { } }
-  else $("#spIn").click();
-});
-$("#spIn").addEventListener("change", function (e) { var its = fromInput(e.target, false); if (its.length) { SP.name = its[0].rel.split("/")[0]; SP.handle = null; SP.watching = false; spSave(); } else if (e.target.files.length === 0) { return; } importItems(its); e.target.value = ""; renderSplice(); });
-$("#bSpWatch").addEventListener("click", function () { SP.watching = !SP.watching; spSave(); spTimer(); renderSplice(); if (SP.watching) spScan(); });
-$("#bSpCol").addEventListener("click", function () { var on = this.getAttribute("aria-pressed") !== "true"; this.setAttribute("aria-pressed", String(on)); $("#spNote").textContent = on ? "In the app, new sounds from your downloads folder now land here by themselves. A web page like this mockup cannot do that." : ""; });
-$("#bSpScan").addEventListener("click", function () { spScan(); });
 /* ---------- Stems tab: stem files found next to the loop ---------- */
 function renderStems() {
   var d = byId(S.sel), box = $("#stemMsg"); if (!d) { box.innerHTML = "<h3>Stems</h3><p>Select a loop in the Library to see its stem files.</p>"; return; }
@@ -1392,8 +1359,8 @@ function renderMis() {
   $$("[data-look],#mAdd,#mGo", box).forEach(function (b) { b.addEventListener("click", function () { hideTip(); openCard("<h2>" + esc(b.textContent) + '</h2><p>In the app this opens your folder window. The mockup only shows example projects.</p><div class="row"><button data-close class="on">OK</button></div>'); }); });
   $("#mFix").addEventListener("click", function () { hideTip(); P.m.forEach(function (m) { if (m.st === 1) m.done = true; }); renderMis(); });
 }
-var VIEWS = ["lib", "stems", "web", "dbl", "mis"];
-function setView() { $$("#tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === S.view)); }); $("#vLib").hidden = S.view !== "lib"; $("#vStems").hidden = S.view !== "stems"; $("#vWeb").hidden = S.view !== "web"; $("#vDbl").hidden = S.view !== "dbl"; $("#vMis").hidden = S.view !== "mis"; $("#mainRow").classList.toggle("wide", S.view === "dbl" || S.view === "mis"); if (S.view === "dbl") renderDbl(); if (S.view === "mis") renderMis(); if (S.view === "stems") renderStems(); if (S.view === "web") renderSplice(); }
+var VIEWS = ["lib", "stems", "dbl", "mis"];
+function setView() { $$("#tabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === S.view)); }); $("#vLib").hidden = S.view !== "lib"; $("#vStems").hidden = S.view !== "stems"; $("#vDbl").hidden = S.view !== "dbl"; $("#vMis").hidden = S.view !== "mis"; $("#mainRow").classList.toggle("wide", S.view === "dbl" || S.view === "mis"); if (S.view === "dbl") renderDbl(); if (S.view === "mis") renderMis(); if (S.view === "stems") renderStems(); }
 window.onParam = function (id, v) {
   if (id === "view") setView(); else if (id === "fol" || id === "tags" || id === "q" || id === "sort" || id === "favOnly" || id === "ftype" || id === "fgenre" || id === "fkey") { if (id === "fol") renderTree(); if (id === "ftype" || id === "fgenre" || id === "fkey") renderTbar(); if (id === "tags") renderChips(); if (id === "q" && $("#q").value !== v) $("#q").value = v; if (id === "sort" && $("#sort").value !== v) $("#sort").value = v; renderTable(); }
   if (id === "favOnly") $("#bFav").setAttribute("aria-pressed", String(!!v)); if (id === "loopP") { $("#bLoop").setAttribute("aria-pressed", String(!!v)); if (pv.src) pv.src.loop = !!v; } if (id === "pAuto") $("#bAuto").setAttribute("aria-pressed", String(!!v));
@@ -1409,9 +1376,9 @@ var BASE = { ftype: "", fgenre: "", fkey: "", fol: "", tags: "[]", q: "", sort: 
 function mx(v) { var o = {}; for (var k in BASE) o[k] = BASE[k]; for (k in v) o[k] = v[k]; return o; }
 var FACT = [{ name: "Everything", v: mx({}) }, { name: "Drums", v: mx({ fol: "Drums" }) }, { name: "Kicks, hard", v: mx({ fol: "Drums/Kicks", tags: '["hard"]' }) }, { name: "Loops, synced", v: mx({ fol: "Loops", loopP: true, sync: true }) }, { name: "Bass notes", v: mx({ fol: "Bass", sort: "key" }) }, { name: "Build and FX", v: mx({ fol: "FX" }) }, { name: "Favourites", v: mx({ favOnly: true }) }, { name: "Only kicks", v: mx({ ftype: "kick" }) }, { name: "Only hats", v: mx({ ftype: "hat" }) }, { name: "Only vocals", v: mx({ ftype: "vocal" }) }, { name: "Loops, any type", v: mx({ ftype: "loop" }) }, { name: "Drum loops, synced", v: mx({ ftype: "drum loop", loopP: true, sync: true }) }];
 initPresets(FACT, KEYS, function () { renderTree(); renderChips(); renderTbar(); renderTable(); });
-simpleCards("CATalog", "<p>CATalog is a sample manager: folders, tags, search, a preview player and drag-out to your DAW. This page is a design mockup with generated test samples. \"Import folder\" reads a folder and every subfolder inside it; files are read in this tab only and never uploaded. The mockup guesses type, BPM and key for imported files (type also from file and folder names). The Splice tab opens Splice in a window of its own; your downloads land in the Library. The Stems tab lists stem files found next to a loop; it does not split audio.</p>",
+simpleCards("CATalog", "<p>CATalog is a sample manager: folders, tags, search, a preview player and drag-out to your DAW. This page is a design mockup with generated test samples. \"Import folder\" reads a folder and every subfolder inside it; files are read in this tab only and never uploaded. The mockup guesses type, BPM and key for imported files (type also from file and folder names). The Stems tab lists stem files found next to a loop; it does not split audio.</p>",
   "<h3>How to use</h3><ul><li>Pick a folder or tags on the left, or type in Search.</li><li>Click a sample to hear it (Auto-play), arrow keys move through the list.</li><li>Pitch, Sync and Volume change the preview only.</li><li>Click a tag to remove it, type in the box to add one, star it, rate it.</li><li>Drag the Drag to DAW box to take the sample out.</li><li>The Type row filters by drums, hats, synth, stabs, bass, vocal, FX and more. Genre and Key menus sit next to the search. Change a wrong type in the preview.</li><li>Presets at the top save your current view (filters, sort, preview settings).</li></ul>");
-setView(); renderTree(); renderChips(); renderTbar(); renderTable(); renderSplice(); $("#bAuto").setAttribute("aria-pressed", String(S.pAuto)); $("#bLoop").setAttribute("aria-pressed", String(!!S.loopP)); $("#bFav").setAttribute("aria-pressed", String(!!S.favOnly));
+setView(); renderTree(); renderChips(); renderTbar(); renderTable(); $("#bAuto").setAttribute("aria-pressed", String(S.pAuto)); $("#bLoop").setAttribute("aria-pressed", String(!!S.loopP)); $("#bFav").setAttribute("aria-pressed", String(!!S.favOnly));
 select(LIB[0].id, false); initWin();
 
 

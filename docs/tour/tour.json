@@ -87,14 +87,6 @@
      "fresh": true
     },
     {
-     "n": 11,
-     "name": "Splice",
-     "tip": "Pick the folder Splice saves into and watch it. No Splice login in CATalog. Shortcut: 3.",
-     "kind": "button",
-     "sec": "Window",
-     "fresh": true
-    },
-    {
      "n": 12,
      "name": "Import folder",
      "tip": "Add a folder of samples. Every subfolder inside it is read too, at any depth. Files stay on your computer; in this browser mockup they are read in this tab only and never uploaded.",
@@ -421,14 +413,6 @@
      "fresh": false
     },
     {
-     "n": 11,
-     "name": "Splice",
-     "tip": "Pick the folder Splice saves into and watch it. No Splice login in CATalog. Shortcut: 3.",
-     "kind": "button",
-     "sec": "Window",
-     "fresh": false
-    },
-    {
      "n": 12,
      "name": "Import folder",
      "tip": "Add a folder of samples. Every subfolder inside it is read too, at any depth. Files stay on your computer; in this browser mockup they are read in this tab only and never uploaded.",
@@ -645,11 +629,6 @@
      "fresh": false
     }
    ]
-  },
-  {
-   "label": "SPLICE",
-   "img": "window_3.png",
-   "items": []
   }
  ]
 }
