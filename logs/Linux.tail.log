@@ -1,101 +1,46 @@
-  266 |             if (q.favOnly && !s.fav) continue; if (s.rating < q.minRating) continue;
-      |                                                ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:267:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  267 |             if (q.bpmMin > 0 && s.bpm < q.bpmMin) continue; if (q.bpmMax > 0 && (s.bpm <= 0 || s.bpm > q.bpmMax)) continue;
-      |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:267:61: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  267 |             if (q.bpmMin > 0 && s.bpm < q.bpmMin) continue; if (q.bpmMax > 0 && (s.bpm <= 0 || s.bpm > q.bpmMax)) continue;
-      |                                                             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In lambda function:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:273:121: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  273 |         if (q.sort == "bpm") std::stable_sort(r.begin(), r.end(), [&](const Sample* a, const Sample* b) { return a->bpm != b->bpm ? a->bpm > b->bpm : byName(a, b); });
-      |                                                                                                                  ~~~~~~~^~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In lambda function:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:273:121: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  273 |         if (q.sort == "bpm") std::stable_sort(r.begin(), r.end(), [&](const Sample* a, const Sample* b) { return a->bpm != b->bpm ? a->bpm > b->bpm : byName(a, b); });
-      |                                                                                                                  ~~~~~~~^~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In static member function ‘static bool catalog::Library::natural(const std::string&, const std::string&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:287:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  287 |                 if (x != y) return x < y; i = i2; j = j2;
-      |                 ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:287:43: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  287 |                 if (x != y) return x < y; i = i2; j = j2;
-      |                                           ^
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In static member function ‘static bool catalog::Library::natural(const std::string&, const std::string&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:287:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  287 |                 if (x != y) return x < y; i = i2; j = j2;
-      |                 ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:287:43: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  287 |                 if (x != y) return x < y; i = i2; j = j2;
-      |                                           ^
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘int catalog::Library::loadAnalysis(const std::string&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:338:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  338 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
-      |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:338:90: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  338 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
-      |                                                                                          ^
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:23: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |                 ~~~~~~^~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:62: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |                                                              ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘void catalog::Library::keepEditsFrom(const catalog::Library&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:346:201: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  346 |         const auto at = live.index(); for (auto& s : samples) { const auto it = at.find(s.rel); if (it == at.end()) continue; const auto& l = live.samples[it->second]; if (l.path == s.path && l.bytes == s.bytes) s = l; }
-      |                                                                                                                                                                                                 ~~~~~~~~^~~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:347:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
-  347 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
-      |         ^~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:347:51: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
-  347 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
-      |                                                   ^~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘int catalog::Library::loadAnalysis(const std::string&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:338:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  338 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
-      |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:338:90: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  338 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
-      |                                                                                          ^
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:23: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |                 ~~~~~~^~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:339:62: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  339 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
-      |                                                              ^~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘void catalog::Library::keepEditsFrom(const catalog::Library&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:346:201: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  346 |         const auto at = live.index(); for (auto& s : samples) { const auto it = at.find(s.rel); if (it == at.end()) continue; const auto& l = live.samples[it->second]; if (l.path == s.path && l.bytes == s.bytes) s = l; }
-      |                                                                                                                                                                                                 ~~~~~~~~^~~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:347:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
-  347 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
-      |         ^~~
-/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:347:51: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
-  347 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
-      |                                                   ^~~
-In file included from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:14:
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h: In member function ‘void Player::read(const float*, const float*, int, double, double, bool, float&, float&) const’:
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:44: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-   77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
-      |                                       ~~~~~^~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:58: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
    77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
       |                                                      ~~~~^~~~~~~~~~~~~~
-In file included from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:14:
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h: In member function ‘void Player::read(const float*, const float*, int, double, double, bool, float&, float&) const’:
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:44: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-   77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
-      |                                       ~~~~~^~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:58: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-   77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
-      |                                                      ~~~~^~~~~~~~~~~~~~
+In file included from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:16:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h: In member function ‘double Eta::left() const’:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:20:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   20 |         if (seen.size() < 2) return -1; const double dt = seen.back().first - seen.front().first, dp = seen.back().second - seen.front().second; if (dt < 4.0 || dp <= 0) return -1; return (1.0 - part) * dt / dp;
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:20:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   20 |         if (seen.size() < 2) return -1; const double dt = seen.back().first - seen.front().first, dp = seen.back().second - seen.front().second; if (dt < 4.0 || dp <= 0) return -1; return (1.0 - part) * dt / dp;
+      |                                         ^~~~~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h: In static member function ‘static std::string Eta::words(double)’:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:24:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   24 |         if (s < 0) return "working out the time left"; char b[64];
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:24:56: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   24 |         if (s < 0) return "working out the time left"; char b[64];
+      |                                                        ^~~~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:25:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   25 |         if (s < 10) return "a few seconds left"; if (s < 55) { std::snprintf(b, sizeof b, "about %d seconds left", (int) (s / 5 + 0.5) * 5); return b; }
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:25:50: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   25 |         if (s < 10) return "a few seconds left"; if (s < 55) { std::snprintf(b, sizeof b, "about %d seconds left", (int) (s / 5 + 0.5) * 5); return b; }
+      |                                                  ^~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘int catalog::Library::loadAnalysis(const std::string&)’:
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:382:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  382 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
+      |             ^~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:382:90: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  382 |             if (s.analysed || std::atoll(f[1].c_str()) != (long long) s.bytes) continue; s.analysed = true; s.duration = std::atof(f[2].c_str());
+      |                                                                                          ^
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:383:23: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  383 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
+      |                 ~~~~~~^~~~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:383:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  383 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
+      |             ^~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:383:62: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  383 |             if (s.bpm == 0) s.bpm = std::atof(f[3].c_str()); if (s.key.empty()) s.key = f[4]; if (s.type.empty() && !f[5].empty()) { s.type = f[5]; s.typeSrc = "audio"; }
+      |                                                              ^~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h: In member function ‘void catalog::Library::keepEditsFrom(const catalog::Library&)’:
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:390:201: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  390 |         const auto at = live.index(); for (auto& s : samples) { const auto it = at.find(s.rel); if (it == at.end()) continue; const auto& l = live.samples[it->second]; if (l.path == s.path && l.bytes == s.bytes) s = l; }
+      |                                                                                                                                                                                                 ~~~~~~~~^~~~~~~~~~
 In file included from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.h:145,
                  from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.h:64,
                  from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:10:
@@ -103,9 +48,44 @@ In file included from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/mod
 /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h:292:18: warning: ‘virtual void juce::AudioProcessor::processBlock(juce::AudioBuffer<double>&, juce::MidiBuffer&)’ was hidden [-Woverloaded-virtual=]
   292 |     virtual void processBlock (AudioBuffer<double>& buffer,
       |                  ^~~~~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:29:10: note:   by ‘virtual void CATalogProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)’
-   29 |     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+/home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:31:10: note:   by ‘virtual void CATalogProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)’
+   31 |     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
       |          ^~~~~~~~~~~~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:391:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+  391 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
+      |         ^~~
+/home/runner/work/CATalog/CATalog/src/catalog/../core/Library.h:391:51: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  391 |         for (auto& k : live.away) away.insert(k); for (auto& k : live.heardAway) heardAway.insert(k);
+      |                                                   ^~~
+In file included from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:15:
+/home/runner/work/CATalog/CATalog/src/catalog/Player.h: In member function ‘void Player::read(const float*, const float*, int, double, double, bool, float&, float&) const’:
+/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:44: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
+      |                                       ~~~~~^~~~~~
+/home/runner/work/CATalog/CATalog/src/catalog/Player.h:77:58: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+   77 |         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }
+      |                                                      ~~~~^~~~~~~~~~~~~~
+In file included from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:16:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h: In member function ‘double Eta::left() const’:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:20:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   20 |         if (seen.size() < 2) return -1; const double dt = seen.back().first - seen.front().first, dp = seen.back().second - seen.front().second; if (dt < 4.0 || dp <= 0) return -1; return (1.0 - part) * dt / dp;
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:20:41: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   20 |         if (seen.size() < 2) return -1; const double dt = seen.back().first - seen.front().first, dp = seen.back().second - seen.front().second; if (dt < 4.0 || dp <= 0) return -1; return (1.0 - part) * dt / dp;
+      |                                         ^~~~~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h: In static member function ‘static std::string Eta::words(double)’:
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:24:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   24 |         if (s < 0) return "working out the time left"; char b[64];
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:24:56: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   24 |         if (s < 0) return "working out the time left"; char b[64];
+      |                                                        ^~~~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:25:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+   25 |         if (s < 10) return "a few seconds left"; if (s < 55) { std::snprintf(b, sizeof b, "about %d seconds left", (int) (s / 5 + 0.5) * 5); return b; }
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/Eta.h:25:50: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+   25 |         if (s < 10) return "a few seconds left"; if (s < 55) { std::snprintf(b, sizeof b, "about %d seconds left", (int) (s / 5 + 0.5) * 5); return b; }
+      |                                                  ^~
 In file included from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.h:145,
                  from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.h:64,
                  from /home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:10:
@@ -113,240 +93,254 @@ In file included from /home/runner/work/CATalog/CATalog/build/_deps/juce-src/mod
 /home/runner/work/CATalog/CATalog/build/_deps/juce-src/modules/juce_audio_processors_headless/processors/juce_AudioProcessor.h:292:18: warning: ‘virtual void juce::AudioProcessor::processBlock(juce::AudioBuffer<double>&, juce::MidiBuffer&)’ was hidden [-Woverloaded-virtual=]
   292 |     virtual void processBlock (AudioBuffer<double>& buffer,
       |                  ^~~~~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:29:10: note:   by ‘virtual void CATalogProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)’
-   29 |     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+/home/runner/work/CATalog/CATalog/src/catalog/CATalog.h:31:10: note:   by ‘virtual void CATalogProcessor::processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&)’
+   31 |     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
       |          ^~~~~~~~~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::DragPad::mouseDrag(const juce::MouseEvent&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:93:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-   93 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:106:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  106 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:93:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-   93 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:106:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  106 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
       |                                                                                ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::SpectrumView::tickUpdate()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:105:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  105 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:118:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  118 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:105:30: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  105 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:118:30: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  118 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
       |                              ^~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::SpectrumView::paint(juce::Graphics&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:124:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  124 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:137:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  137 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:124:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  124 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:137:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  137 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
       |                                   ^~~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:125:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
-  125 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:138:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+  138 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
       |         ^~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:125:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
-  125 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:138:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  138 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
       |                                                                                      ^
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::DragPad::mouseDrag(const juce::MouseEvent&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:93:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-   93 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:106:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  106 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:93:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-   93 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:106:80: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  106 |         if (e.getDistanceFromDragStart() < 6 || fileToDrag == nullptr) return; const auto f = fileToDrag();
       |                                                                                ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::SpectrumView::tickUpdate()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:105:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  105 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:118:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  118 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:105:30: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  105 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:118:30: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  118 |         if (!source) return; std::array<float, 2048> in {}; source(in.data(), 2048);
       |                              ^~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::SpectrumView::paint(juce::Graphics&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:124:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  124 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:137:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  137 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:124:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  124 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:137:35: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  137 |         if (mags.empty()) return; juce::Path p; p.startNewSubPath(0.f, db2y(-80.f));
       |                                   ^~~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:125:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
-  125 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:138:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+  138 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
       |         ^~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:125:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
-  125 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:138:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  138 |         for (size_t x = 0; x < mags.size(); ++x) p.lineTo((float) x, db2y(mags[x])); p.lineTo((float) mags.size(), db2y(-80.f)); p.closeSubPath();
       |                                                                                      ^
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In lambda function:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:268:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  268 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:283:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  283 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
       |                 ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:268:44: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  268 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:283:44: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  283 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
       |                                            ^~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::paintListBoxItem(int, juce::Graphics&, int, int, bool)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:280:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  280 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:295:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  295 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:280:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  280 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:295:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  295 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
       |                                                          ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::listBoxItemClicked(int, const juce::MouseEvent&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:293:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  293 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:308:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  308 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:293:71: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  293 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:308:71: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  308 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
       |                                                                       ^~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::selectedRowsChanged(int)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:298:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  298 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:313:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  313 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:298:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  298 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:313:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  313 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
       |                                                          ^~~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::ListModel::paintListBoxItem(int, juce::Graphics&, int, int, bool)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:311:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  311 |             if (on) g.fillAll(kGreen.withAlpha(0.14f)); g.setColour(on ? kGreen : kText); g.setFont(sans(13.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:326:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  326 |             if (on) g.fillAll(kSelBg); g.setColour(on ? kSelText : kText); g.setFont(sans(13.f));
       |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:311:57: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  311 |             if (on) g.fillAll(kGreen.withAlpha(0.14f)); g.setColour(on ? kGreen : kText); g.setFont(sans(13.f));
-      |                                                         ^
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:326:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  326 |             if (on) g.fillAll(kSelBg); g.setColour(on ? kSelText : kText); g.setFont(sans(13.f));
+      |                                        ^
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::show(const juce::String&, std::vector<{anonymous}::Card::Row>)’:
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:396:59: warning: declaration of ‘rows’ shadows a member of ‘{anonymous}::CATalogEditor’ [-Wshadow]
+  396 |     void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~^~~~
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:359:41: note: shadowed declaration is here
+  359 |     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
+      |                                         ^~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::timerCallback()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:377:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  377 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:437:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  437 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:377:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  377 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:437:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  437 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
       |                                        ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::tick()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:382:92: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  382 |         const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:445:92: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  445 |         const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
       |                                                                                        ~~~~^~~~~~~~~~~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::refresh()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:418:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  418 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
-      |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:418:87: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  418 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
-      |                                                                                       ^~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In lambda function:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:268:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  268 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:283:17: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  283 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
       |                 ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:268:44: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  268 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:283:44: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  283 |                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
       |                                            ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::paintListBoxItem(int, juce::Graphics&, int, int, bool)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:280:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  280 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::refresh()’:
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:481:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  481 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:280:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  280 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:481:87: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  481 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
+      |                                                                                       ^~
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::paintListBoxItem(int, juce::Graphics&, int, int, bool)’:
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:295:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  295 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
+      |         ^~
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:295:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  295 |         if (row < 0 || row >= (int) rows.size()) return; const auto& s = *rows[(size_t) row];
       |                                                          ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::listBoxItemClicked(int, const juce::MouseEvent&)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:293:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  293 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:308:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  308 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:293:71: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  293 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:308:71: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  308 |         if (row < 0 || row >= (int) rows.size() || e.x >= 30) return; auto* s = proc.library.byRel(rows[(size_t) row]->rel); if (s) { s->fav = !s->fav; proc.saveMeta(); refresh(); }
       |                                                                       ^~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::selectedRowsChanged(int)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:298:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  298 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:313:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  313 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:298:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  298 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:313:58: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  313 |         if (row < 0 || row >= (int) rows.size()) return; selRel = rows[(size_t) row]->rel; proc.sampleBpm = (float) rows[(size_t) row]->bpm; stemPlaying = false; wave.peaks.clear(); wave.message = "Loading..."; wave.repaint(); proc.select(*rows[(size_t) row], autoB.getToggleState()); updateSelection(); updatePanes(); content.repaint();
       |                                                          ^~~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::ListModel::paintListBoxItem(int, juce::Graphics&, int, int, bool)’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:311:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  311 |             if (on) g.fillAll(kGreen.withAlpha(0.14f)); g.setColour(on ? kGreen : kText); g.setFont(sans(13.f));
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:326:13: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  326 |             if (on) g.fillAll(kSelBg); g.setColour(on ? kSelText : kText); g.setFont(sans(13.f));
       |             ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:311:57: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  311 |             if (on) g.fillAll(kGreen.withAlpha(0.14f)); g.setColour(on ? kGreen : kText); g.setFont(sans(13.f));
-      |                                                         ^
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:326:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  326 |             if (on) g.fillAll(kSelBg); g.setColour(on ? kSelText : kText); g.setFont(sans(13.f));
+      |                                        ^
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::show(const juce::String&, std::vector<{anonymous}::Card::Row>)’:
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:396:59: warning: declaration of ‘rows’ shadows a member of ‘{anonymous}::CATalogEditor’ [-Wshadow]
+  396 |     void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~^~~~
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:359:41: note: shadowed declaration is here
+  359 |     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
+      |                                         ^~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘virtual void {anonymous}::CATalogEditor::timerCallback()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:377:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  377 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:437:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  437 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:377:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  377 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:437:40: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  437 |         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
       |                                        ^~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::tick()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:382:92: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
-  382 |         const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:445:92: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  445 |         const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
       |                                                                                        ~~~~^~~~~~~~~~~
 /home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp: In member function ‘void {anonymous}::CATalogEditor::refresh()’:
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:418:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
-  418 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:481:9: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+  481 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
       |         ^~
-/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:418:87: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
-  418 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
+/home/runner/work/CATalog/CATalog/src/catalog/CATalogEditor.cpp:481:87: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+  481 |         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
       |                                                                                       ^~
-[ 28%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.cpp.o
-[ 30%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_extra/juce_gui_extra.cpp.o
-[ 30%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics.cpp.o
-[ 31%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.cpp.o
+[ 28%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.cpp.o
+[ 30%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.cpp.o
+[ 31%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_extra/juce_gui_extra.cpp.o
 [ 33%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_extra/juce_gui_extra.cpp.o
 [ 33%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics.cpp.o
+[ 33%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics.cpp.o
 [ 34%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_2.cpp.o
-[ 36%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_3.cpp.o
-[ 37%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_2.cpp.o
+[ 36%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_2.cpp.o
+[ 37%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_3.cpp.o
 [ 37%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_4.cpp.o
-[ 39%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
-[ 40%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_3.cpp.o
+[ 39%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_3.cpp.o
+[ 39%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_4.cpp.o
+[ 40%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
 [ 42%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_graphics/juce_graphics.cpp.o
-[ 42%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_4.cpp.o
-[ 42%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
-[ 43%] Building C object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
-[ 45%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
-[ 46%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics.cpp.o
-[ 48%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_events/juce_events.cpp.o
-[ 48%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
-[ 50%] Building C object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
-[ 51%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_events/juce_events.cpp.o
-[ 51%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_core/juce_core.cpp.o
+[ 43%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
+[ 43%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
+[ 45%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics.cpp.o
+[ 45%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
+[ 46%] Building C object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
+[ 48%] Building C object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
+[ 50%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_events/juce_events.cpp.o
+[ 51%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_events/juce_events.cpp.o
 [ 51%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_core/juce_core.cpp.o
+[ 51%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_core/juce_core.cpp.o
 [ 53%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_core/juce_core_CompilationTime.cpp.o
 [ 54%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_core/juce_core_CompilationTime.cpp.o
-[ 56%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_data_structures/juce_data_structures.cpp.o
-[ 57%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_data_structures/juce_data_structures.cpp.o
-[ 57%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp.o
-[ 59%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
-[ 59%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp.o
-[ 60%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
-[ 62%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
-[ 62%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_basics/juce_audio_basics.cpp.o
-[ 63%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
+[ 56%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_data_structures/juce_data_structures.cpp.o
+[ 56%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp.o
+[ 57%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
+[ 59%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_data_structures/juce_data_structures.cpp.o
+[ 60%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
+[ 60%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp.o
+[ 62%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
+[ 63%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
+[ 63%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_basics/juce_audio_basics.cpp.o
 [ 63%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_basics/juce_audio_basics.cpp.o
 [ 65%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_utils/juce_audio_utils.cpp.o
-[ 66%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_formats/juce_audio_formats.cpp.o
-[ 68%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_utils/juce_audio_utils.cpp.o
-[ 68%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_devices/juce_audio_devices.cpp.o
-[ 69%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_formats/juce_audio_formats.cpp.o
-[ 69%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_devices/juce_audio_devices.cpp.o
+[ 66%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_utils/juce_audio_utils.cpp.o
+[ 68%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_formats/juce_audio_formats.cpp.o
+[ 68%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_audio_devices/juce_audio_devices.cpp.o
+[ 69%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_formats/juce_audio_formats.cpp.o
+[ 69%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_audio_devices/juce_audio_devices.cpp.o
 [ 71%] Building CXX object CMakeFiles/CATalogFX.dir/_deps/juce-src/modules/juce_dsp/juce_dsp.cpp.o
 [ 72%] Building CXX object CMakeFiles/CATalog.dir/_deps/juce-src/modules/juce_dsp/juce_dsp.cpp.o
 [ 72%] Linking CXX static library "CATalogFX_artefacts/Release/libCATalog FX_SharedCode.a"
 [ 72%] Built target CATalogFX
 [ 74%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
 [ 75%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 75%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 78%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 78%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
+[ 77%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[ 77%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
 [ 78%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 80%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 78%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 81%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
 [ 81%] Building CXX object CMakeFiles/CATalogFX_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
 [ 81%] Linking CXX static library CATalog_artefacts/Release/libCATalog_SharedCode.a
 [ 81%] Built target CATalog
-[ 84%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
+[ 83%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
+[ 83%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
 [ 84%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
-[ 84%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.cpp.o
+[ 84%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
+[ 86%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
 [ 87%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 87%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[ 87%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 87%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 89%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[ 90%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 92%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
-[ 92%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
-[ 92%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[ 93%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
-[ 95%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[ 96%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 89%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
+[ 90%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.cpp.o
+[ 90%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 90%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[ 92%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 93%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[ 93%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 95%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.cpp.o
+[ 96%] Building CXX object CMakeFiles/CATalog_VST3.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
 [ 96%] Building CXX object CMakeFiles/CATalog_Standalone.dir/_deps/juce-src/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp.o
 [ 98%] Linking CXX executable CATalog_artefacts/Release/Standalone/CATalog
 [ 98%] Built target CATalog_Standalone
@@ -375,8 +369,11 @@ ok    a second CATalog opens with the analysis already done
 ok    a favourite set in one shows up in the other
 ok    a folder on an unplugged drive is remembered
 ok    also after adding another one
-ok    the window fills itself
+ok    the window fills itself, and a folder inside one you already have is not counted twice
 ok    clicking a row plays it
+ok    Purple Soda Pop first
+ok    look and settings are remembered, folders too
+ok    every look draws
 all passed
 ok    loading the plugin does not read the sample folders, and a project from 0.1 opens
 ok    inputs and outputs of the right kind of plugin
@@ -395,6 +392,9 @@ ok    a second CATalog opens with the analysis already done
 ok    a favourite set in one shows up in the other
 ok    a folder on an unplugged drive is remembered
 ok    also after adding another one
-ok    the window fills itself
+ok    the window fills itself, and a folder inside one you already have is not counted twice
 ok    clicking a row plays it
+ok    Purple Soda Pop first
+ok    look and settings are remembered, folders too
+ok    every look draws
 all passed
