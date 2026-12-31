@@ -11,6 +11,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../core/Library.h"
+#include <utility>
 #include "Player.h"
 #ifndef CATALOG_FX
  #define CATALOG_FX 0
@@ -43,7 +44,11 @@ public:
     // ----- library, message thread only -----
     void open();                                           // the window opened: read the folders you added (in the background)
     bool poll();                                           // called by the window's timer: takes over finished background work; true = the library changed
-    void importFolder(const juce::File& dir);              // adds a folder and all its subfolders (in the background)
+    void importFolder(const juce::File& dir);              // adds a folder and all its subfolders (in the background); note() says what came of it
+    struct Note { juce::String text; bool problem = false; };
+    const Note& note() const { return lastNote; }          // what happened to the last folder you added, for the screen
+    int foundSoFar() const { return progress.found.load(); }   // sounds found while folders are being read
+    bool takeSwapped() { return std::exchange(swapped, false); }   // the library was replaced: every pointer into the old one is gone
     void setWatchFolder(const juce::File& dir);            // e.g. the folder Splice saves into; looked at every 5 seconds while the window is open
     void checkWatchNow() { nextWatch = 0; }
     bool scanning() const { return scans.load() > 0; }     // folders are being read
@@ -73,6 +78,7 @@ private:
     std::unique_ptr<juce::AudioFormatReader> reader(const juce::File& f) { return std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(f)); }
 
     juce::AudioFormatManager formats; Player player; juce::AudioBuffer<float> mix;
+    catalog::Library::Progress progress; Note lastNote; juce::String adding; bool swapped = false; size_t countBefore = 0;
     std::vector<std::string> wanted;                                // every folder you added, also those on a drive that is not plugged in now
     bool opened = false, heardUnsaved = false; juce::int64 nextWatch = 0, nextShared = 0, nextHeardSave = 0; juce::String metaStamp, settingsStamp;
     std::string watchSig;

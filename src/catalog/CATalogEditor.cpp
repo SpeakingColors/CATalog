@@ -231,7 +231,7 @@ public:
         splicePane.checkB.onClick = [this] { proc.checkWatchNow(); };
         splicePane.openB.setTooltip("Opens the Splice app (or splice.com). You sign in and download there."); splicePane.chooseB.setTooltip("Choose the folder Splice saves your downloads into. CATalog watches it and picks up new files. There is no Splice login here: Splice has no public API.");
         splicePane.checkB.setTooltip("Look at the folder now instead of waiting for the next automatic check.");
-        for (auto* l : { &folderList, &tagList, &table }) c.addAndMakeVisible(*l);
+        for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) c.addAndMakeVisible(*l);
         for (auto* x : { &search }) c.addAndMakeVisible(*x);
         for (auto* cb : { &genreBox, &keyBox, &sortBox, &typeBox }) c.addAndMakeVisible(*cb);
         c.addAndMakeVisible(favOnly); c.addAndMakeVisible(typeChips); c.addAndMakeVisible(wave); c.addAndMakeVisible(dragPad); c.addAndMakeVisible(selTags); c.addAndMakeVisible(addTag);
@@ -239,7 +239,7 @@ public:
         folderModel.o = this; tagModel.o = this; tagModel.tags = true;
         folderList.setModel(&folderModel); tagList.setModel(&tagModel); table.setModel(this);
         folderList.setRowHeight(22); tagList.setRowHeight(22); table.setRowHeight(26);
-        for (auto* l : { &folderList, &tagList, &table }) { l->setColour(juce::ListBox::backgroundColourId, Colour(0xff0c0d10)); l->setColour(juce::ListBox::outlineColourId, kEdge); l->setOutlineThickness(1); }
+        for (auto* l : std::initializer_list<juce::ListBox*> { &folderList, &tagList, &table }) { l->setColour(juce::ListBox::backgroundColourId, Colour(0xff0c0d10)); l->setColour(juce::ListBox::outlineColourId, kEdge); l->setOutlineThickness(1); }
         search.setTextToShowWhenEmpty("Search names, tags, type...", kDim); search.addListener(this); search.setColour(juce::TextEditor::backgroundColourId, Colour(0xff0c0d10));
         addTag.setTextToShowWhenEmpty("+ tag", kDim); addTag.setColour(juce::TextEditor::backgroundColourId, Colour(0xff0c0d10));
         addTag.onReturnKey = [this] { if (auto* s = selected()) { catalog::Library::addTag(*s, addTag.getText().toStdString()); proc.saveMeta(); addTag.clear(); refresh(); } };
@@ -325,10 +325,22 @@ private:
     Pill guide { "Guide" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
     std::unique_ptr<Pill> tabs[3]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane; SplicePane splicePane;
     struct Body : juce::Component { CATalogEditor& o; explicit Body(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintBody(g); } } body { *this };
-    juce::ListBox folderList, tagList, table; ListModel folderModel, tagModel; juce::TextEditor search, addTag; juce::ComboBox genreBox, keyBox, sortBox, typeBox;
+    struct Table : juce::ListBox      // an empty table says what is going on, in big letters
+    {
+        String big, big2;
+        void paintOverChildren(Graphics& g) override
+        {
+            juce::ListBox::paintOverChildren(g); if (big.isEmpty()) return; auto r = getLocalBounds().reduced(50, 0); const auto lines = juce::StringArray::fromLines(big);
+            g.setColour(kText); g.setFont(sans(24.f, true)); g.drawFittedText(lines[0], r.removeFromTop(230).removeFromBottom(90), juce::Justification::centredBottom, 3);
+            g.setColour(kGreen); g.setFont(sans(18.f)); g.drawFittedText(lines[1], r.removeFromTop(52).withTrimmedTop(6), juce::Justification::centredTop, 2);
+            g.setColour(kDim); g.setFont(sans(14.f)); g.drawFittedText(big2, r.removeFromTop(44), juce::Justification::centredTop, 2);
+        }
+    };
+    juce::ListBox folderList, tagList; Table table; ListModel folderModel, tagModel; juce::TextEditor search, addTag; juce::ComboBox genreBox, keyBox, sortBox, typeBox;
     ChipBar typeChips, selTags; WaveView wave; DragPad dragPad;
+    String noteLine; bool noteBad = false; int pending = 0;
     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
-    std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
+    std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0, refreshCost = 0, lastCountShown = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
     static constexpr int colName = 32, colType = 236, colGenre = 296, colBpm = 358, colKey = 400, colLen = 440, colTags = 496, cx0 = 258;
 
     void refreshSoon() { juce::Component::SafePointer<CATalogEditor> sp(this); juce::MessageManager::callAsync([sp] { if (sp != nullptr) sp->refresh(); }); }      // not from inside the menu's own callback
@@ -336,8 +348,9 @@ private:
     catalog::Sample* selected() { return selRel.isEmpty() ? nullptr : proc.library.byRel(selRel.toStdString()); }
     void pick(const String& title, std::function<void(const juce::File&)> done)
     {
-        chooser = std::make_unique<juce::FileChooser>(title);
-        chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [done](const juce::FileChooser& c) { if (c.getResult().isDirectory()) done(c.getResult()); });
+        const auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory); juce::File from = home; if (! proc.library.roots.empty()) if (const auto r = juce::File(String(proc.library.roots.back())).getParentDirectory(); r.isDirectory()) from = r;      // start next to the last folder you added
+        chooser = std::make_unique<juce::FileChooser>(title, from);
+        chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [done](const juce::FileChooser& c) { if (c.getResult() != juce::File()) done(c.getResult()); });      // nothing picked = cancelled; a folder that cannot be opened gets a message
     }
     void layout()
     {
@@ -374,7 +387,10 @@ private:
     void timerCallback() override      // library and waveform: also while another window is in front
     {
         // Results of the background work come in here. While a big library is being analysed the list is redrawn about once a second, not at every file.
-        if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); if (dirty && t - lastRefresh > 900) { dirty = false; lastRefresh = t; refresh(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+        // A replaced library is shown at once: the rows on screen point into the old one. In a very big library one redraw takes a moment, so it waits longer between two.
+        if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
+        if (fresh || (dirty && t - lastRefresh > juce::jmax((juce::uint32) 900, refreshCost * 15))) { dirty = false; refresh(); lastRefresh = juce::Time::getMillisecondCounter(); refreshCost = lastRefresh - t; }
+        if (proc.scanning() && t - lastCountShown > 200) { lastCountShown = t; makeStatus(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
         if (proc.loadFinished()) { String path; const auto c = proc.takeLoaded(path); if (auto* sel = selected()) if (path == String(sel->path)) showWave(c.get()); }
     }
     void tick()                        // meters and lights: only while you can see them
@@ -418,9 +434,19 @@ private:
         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
         const char* sorts[] = { "name", "bpm", "key", "rating", "size" }; q.sort = sorts[juce::jlimit(0, 4, sortBox.getSelectedId() - 1)];
         rows = L.find(q); table.updateContent(); table.repaint(); updateSelection();
-        int pend = 0; for (auto& s : L.samples) if (!s.analysed) ++pend;
-        statusLine = String((int) rows.size()) + " of " + String((int) L.samples.size()) + " samples in " + String((int) L.roots.size()) + " folder(s)." + (proc.scanning() ? String("  Reading your folders...") : String()) + (pend ? "  Analysing " + String(pend) + " more..." : String());
-        updatePanes(); content.repaint();
+        pending = 0; for (auto& s : L.samples) if (!s.analysed) ++pending;
+        updatePanes(); makeStatus(); content.repaint();
+    }
+    // One line above the table, and big in the empty table, so you always see that something is going on.
+    void makeStatus()
+    {
+        const auto& L = proc.library; const bool busy = proc.scanning(); const auto& n = proc.note();
+        statusLine = String((int) rows.size()) + " of " + String((int) L.samples.size()) + " samples in " + String((int) L.roots.size()) + " folder(s)." + (pending && ! busy ? "  Analysing " + String(pending) + " more..." : String());
+        if (busy) statusLine = "Reading your folders: " + String(proc.foundSoFar()) + " sounds found so far...";
+        noteLine = busy ? String() : n.text; noteBad = n.problem;
+        table.big = L.samples.empty() ? (busy ? "Reading your folders\n" + String(proc.foundSoFar()) + " sounds found so far" : (n.text.isNotEmpty() ? n.text : String("Nothing here yet\nClick Import folder and pick a folder with sounds. Subfolders are included."))) : String();
+        table.big2 = busy ? String("A big folder on a hard disk can take a few minutes. You can keep this window open and wait.") : String();
+        table.repaint(); body.repaint();
     }
     void paintContent(Graphics& g)
     {
@@ -455,7 +481,8 @@ private:
             lab("TAGS ON THIS SAMPLE", 874, 488);
             for (int i = 0; i < 5; ++i) { juce::Path sp; sp.addStar({ (float) (874 + 138 + i * 22 + 10), 609.f }, 5, 4.f, 9.f); if (i < s->rating) { g.setColour(kGold); g.fillPath(sp); } else { g.setColour(kEdge); g.strokePath(sp, juce::PathStrokeType(1.f)); } }
         }
-        g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("Hover a control for help", 14, 722, 700, 16, juce::Justification::left);
+        if (noteLine.isNotEmpty()) { g.setColour(noteBad ? kGold : kGreen); g.setFont(sans(14.f, true)); g.drawFittedText(noteLine, 14, 710, 844, 30, juce::Justification::centredLeft, 2); }
+        else { g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("Hover a control for help", 14, 722, 700, 16, juce::Justification::left); }
     }
     void mouseUp(const juce::MouseEvent& e) override
     {

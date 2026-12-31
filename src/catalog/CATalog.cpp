@@ -87,22 +87,38 @@ void CATalogProcessor::readSettings()
 }
 void CATalogProcessor::open()
 {
-    if (opened) return; opened = true; library.stop = &quit;
+    if (opened) return; opened = true; library.stop = &quit; library.progress = &progress;
     const auto quiet = juce::ThreadPoolOptions().withThreadName("CATalog").withNumberOfThreads(1);
     worker = std::make_unique<juce::ThreadPool>(quiet.withDesiredThreadPriority(juce::Thread::Priority::low)); loader = std::make_unique<juce::ThreadPool>(quiet);
     readSettings(); poll(); if (! wanted.empty()) scan(false);
 }
-void CATalogProcessor::importFolder(const juce::File& dir) { if (! dir.isDirectory()) return; open(); readSettings(); addRoot(dir); saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); scan(false); }
-void CATalogProcessor::setWatchFolder(const juce::File& dir) { if (! dir.isDirectory()) return; open(); readSettings(); watchFolder = dir; watchSig.clear(); addRoot(dir); saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); scan(false); nextWatch = 0; }
+// Every way this can end says so on screen: silence looks like a broken button.
+void CATalogProcessor::importFolder(const juce::File& dir)
+{
+    using L = catalog::Library; open(); readSettings();
+    if (! dir.isDirectory()) { lastNote = { "CATalog cannot open this folder: " + dir.getFullPathName() + ". Is the drive connected? Inside a DAW from the app store, the DAW itself may not be allowed to see that drive.", true }; return; }
+    if (! juce::DirectoryIterator(dir, false, "*", juce::File::findFilesAndDirectories).next()) { lastNote = { "\"" + dir.getFileName() + "\" is empty, or CATalog is not allowed to look inside it.", true }; return; }
+    const auto path = L::canonical(dir.getFullPathName().toStdString());
+    for (auto& r : wanted) if (const auto root = L::canonical(r); L::isInside(path, root) && juce::File(juce::String(r)).isDirectory())
+    { lastNote = { path == root ? "\"" + dir.getFileName() + "\" is already in your library. Looking again for new sounds." : "\"" + dir.getFileName() + "\" is already in your library, inside \"" + juce::File(juce::String(r)).getFileName() + "\". Looking again for new sounds.", false }; scan(true); return; }
+    addRoot(dir); saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); lastNote = {}; adding = dir.getFileName(); countBefore = library.samples.size(); scan(false);
+}
+void CATalogProcessor::setWatchFolder(const juce::File& dir)
+{
+    using L = catalog::Library; open(); readSettings(); if (! dir.isDirectory()) { lastNote = { "CATalog cannot open this folder: " + dir.getFullPathName(), true }; return; }
+    watchFolder = dir; watchSig.clear(); bool known = false; const auto path = L::canonical(dir.getFullPathName().toStdString()); for (auto& r : wanted) known = known || L::isInside(path, L::canonical(r));
+    if (! known) addRoot(dir);      // inside a folder you already have: just watch it
+    saveSettings(); settingsStamp = stamp(dataFile("settings.txt")); scan(false); nextWatch = 0;
+}
 
 // Reads the folders on a copy of the library, off the screen's thread. poll() swaps it in when it is ready.
 void CATalogProcessor::scan(bool lookAgain)
 {
-    ++scans; auto copy = std::make_shared<catalog::Library>(library); auto roots = wanted; const auto meta = dataFile("meta.txt").getFullPathName().toStdString(), ears = dataFile("analysis.txt").getFullPathName().toStdString();
+    if (scans.load() == 0) { progress.found = 0; progress.unread = 0; } ++scans; auto copy = std::make_shared<catalog::Library>(library); auto roots = wanted; const auto meta = dataFile("meta.txt").getFullPathName().toStdString(), ears = dataFile("analysis.txt").getFullPathName().toStdString();
     worker->addJob([this, copy, roots, lookAgain, meta, ears]
     {
         auto& lib = *copy;
-        try { if (lookAgain) lib.rescanAll(); for (auto& r : roots) if (! quit.load()) { if (std::find(lib.roots.begin(), lib.roots.end(), r) == lib.roots.end()) lib.importFolder(r); } if (! quit.load()) { lib.loadMeta(meta); lib.loadAnalysis(ears); } } catch (...) {}      // a folder that disappears half way: keep what was read
+        try { lib.announce(roots); if (lookAgain) lib.rescanAll(); for (auto& r : roots) if (! quit.load()) { if (std::find(lib.roots.begin(), lib.roots.end(), catalog::Library::canonical(r)) == lib.roots.end()) lib.importFolder(r); } if (! quit.load()) { lib.loadMeta(meta); lib.loadAnalysis(ears); } } catch (...) {}      // a folder that disappears half way: keep what was read
         if (! quit.load()) { const std::lock_guard<std::mutex> k(results); scanned = std::make_unique<catalog::Library>(std::move(lib)); } --scans;
     });
 }
@@ -137,7 +153,17 @@ bool CATalogProcessor::poll()
     if (projectFolder.exchange(false)) { juce::StringArray f; { const std::lock_guard<std::mutex> k(results); f.swapWith(fromProject); } const auto before = wanted.size(); for (auto& p : f) addRoot(juce::File(p)); if (wanted.size() != before) scan(false); }
     std::unique_ptr<catalog::Library> lib; std::vector<Heard> ears; std::string sig; bool gotSig = false;
     { const std::lock_guard<std::mutex> k(results); lib = std::move(scanned); ears.swap(heard); if (sigReady) { sig = newSig; gotSig = true; sigReady = false; } }
-    if (lib) { lib->keepEditsFrom(library); library = std::move(*lib); changed = true; }
+    if (lib)
+    {
+        lib->keepEditsFrom(library); library = std::move(*lib); changed = swapped = true;
+        if (adding.isNotEmpty() && ! scanning())
+        {
+            const auto now = library.samples.size(); const int added = now > countBefore ? (int) (now - countBefore) : 0, un = progress.unread.load();
+            lastNote = added > 0 ? Note { "Added " + juce::String(added) + " sounds from \"" + adding + "\"." + (un > 0 ? " " + juce::String(un) + (un == 1 ? " folder" : " folders") + " could not be read and were skipped." : juce::String()), un > 0 }
+                                 : Note { "No sounds found in \"" + adding + "\". CATalog reads wav, aiff, flac, mp3, ogg, m4a and more, but not inside zip or rar files.", true };
+            adding.clear();
+        }
+    }
     for (auto& h : ears) if (auto* s = library.byRel(h.rel)) { if (h.info.ok) catalog::Library::applyAnalysis(*s, h.info); s->analysed = true; if (s->duration <= 0) s->duration = h.info.duration; changed = heardUnsaved = true; }      // unreadable files count as done, so they are not tried again and again
     if (heardUnsaved && ((ears.empty() && ! analysing.load()) || t > nextHeardSave)) { nextHeardSave = t + 30000; heardUnsaved = false; dataFile("x").getParentDirectory().createDirectory(); library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
     if (gotSig) { if (! watchSig.empty() && sig != watchSig) scan(true); watchSig = sig; }

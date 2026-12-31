@@ -159,7 +159,26 @@ static void testBigAndAway() {
     const auto t0 = std::clock(); CHECK(big.loadMeta(m.string()) == 60000, "60000 samples"); const double sec = double(std::clock() - t0) / CLOCKS_PER_SEC; CHECK(sec < 2.0, "60000 samples read in %.2f s", sec);
     fs::remove_all(r); fs::remove(m); fs::remove(h);
 }
+// A real, messy library: Mac clutter, folders without rights, dead links, two packs with one name, a folder inside a folder you already have.
+static void testMessy() {
+    const fs::path r = fs::temp_directory_path() / "cat_messy"; std::error_code ec; fs::remove_all(r, ec); const auto t = [&](const char* p) { touch(r / p); };
+    t("one/SAMPLES/a.wav"); t("one/SAMPLES/._a.wav"); t("one/SAMPLES/__MACOSX/a.wav"); t("one/SAMPLES/Zed/z.wav"); t("two/SAMPLES/a.wav"); t("two/SAMPLES/b.wav");
+    #ifndef _WIN32
+    fs::create_symlink("/nowhere", r / "one/SAMPLES/dead.wav", ec); fs::create_directory_symlink(r / "one", r / "one/SAMPLES/loop", ec); fs::create_directory_symlink(r / "one", r / "link", ec);
+    #endif
+    Library L; Library::Progress pr; L.progress = &pr; const auto A = (r / "one/SAMPLES").string(), B = (r / "two/SAMPLES").string(); L.announce({ A, B });
+    CHECK(L.importFolder(A) == 2 && pr.found == 2, "clutter and dead links left out (%d)", pr.found.load());
+    CHECK(L.importFolder(B) == 2 && L.byRel("SAMPLES/a.wav") && L.byRel("SAMPLES (two)/a.wav") && L.byRel("SAMPLES (two)/b.wav"), "two folders with one name: none hides the other");
+    CHECK(L.rescanAll() == 4, "still all there after looking again"); Library M; M.announce({ A, B }); M.importFolder(B); CHECK(M.byRel("SAMPLES (two)/a.wav") != nullptr, "same name when the first drive is unplugged");
+    Library N; const auto Z = (r / "one/SAMPLES/Zed").string(); N.announce({ Z, A }); N.importFolder(Z); N.importFolder(A); CHECK(N.samples.size() == 2 && N.byRel("Zed/z.wav") && !N.byRel("SAMPLES/Zed/z.wav"), "a folder you added first is not counted twice");
+    CHECK(Library::isInside("/a/b/c", "/a/b") && Library::isInside("/a/b", "/a/b") && !Library::isInside("/a/bc", "/a/b") && Library::isInside("/a", "/"), "inside or not");
+    #ifndef _WIN32
+    CHECK(Library::canonical((r / "link/SAMPLES").string() + "/") == Library::canonical(A), "links and slashes: one spelling");
+    #endif
+    fs::remove_all(r, ec);
+}
 int main() {
+    testMessy();
     testBigAndAway();
     testWords(); testImport(); testStems(); testAnalysis();
     testGuess(); testNatural(); testScanAndQuery();

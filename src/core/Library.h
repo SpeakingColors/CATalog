@@ -164,23 +164,38 @@ public:
     std::vector<std::string> roots;      // imported folders (banks); each is scanned recursively, subfolders included
     const std::atomic<bool>* stop = nullptr;   // set it to end a long folder scan early (the plugin is closing)
     struct Stem { std::string kind, rel; };
+    // Live numbers while folders are read, for the screen: sounds found so far, and folders that could not be opened (they are skipped, the rest is read).
+    struct Progress { std::atomic<int> found { 0 }, unread { 0 }; };
+    Progress* progress = nullptr;
 
     // Scan one folder tree (all subfolders) and make it the whole library. Relative paths are relative to that folder. Tags, favourites,
     // ratings and analysis for the same relative path are kept; folder names become tags once.
     int scan(const std::string& dir, bool folderTags = true) {
         root = dir; roots.assign(1, dir); std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
-        samples = collect(dir, false, folderTags, old, stop); return (int) samples.size();
+        samples = collect(dir, "", folderTags, old); return (int) samples.size();
     }
+    // One spelling per folder: links followed, no slash at the end ("/home/me" and "/var/home/me" are the same place on some systems).
+    static std::string canonical(const std::string& dir) {
+        namespace fs = std::filesystem; std::error_code ec; auto c = utf8(fs::weakly_canonical(pathOf(dir), ec)); if (ec || c.empty()) c = dir;
+        while (c.size() > 1 && (c.back() == '/' || c.back() == '\\') && c[c.size() - 2] != ':') c.pop_back(); return c;
+    }
+    static bool isInside(const std::string& path, const std::string& dir) {      // both canonical; a folder is inside itself
+        return path.size() >= dir.size() && path.compare(0, dir.size(), dir) == 0 && (path.size() == dir.size() || dir.back() == '/' || path[dir.size()] == '/' || path[dir.size()] == '\\');
+    }
+    // Tell the library about every folder you added, in the order you added them, also those on a drive that is not plugged in. Two folders called
+    // "SAMPLES" then keep a name of their own ("SAMPLES", "SAMPLES (USB disk)"), always the same one, so no sound hides another and your tags stay put.
+    void announce(const std::vector<std::string>& dirs) { for (auto& d : dirs) bankFor(canonical(d)); }
+
     // Add a folder (a bank) to the library and keep what is already there. Every subfolder at any depth is scanned. The bank's own name is the first
     // folder level ("MyPacks/Drums/Kicks/k1.wav") so two banks can hold the same file names. Returns how many samples are new; adding it twice adds none.
     int importFolder(const std::string& dir, bool folderTags = true) {
         namespace fs = std::filesystem; std::error_code ec; if (!fs::is_directory(pathOf(dir), ec)) return 0;
-        const std::string canon = utf8(fs::weakly_canonical(pathOf(dir), ec)); const std::string use = ec || canon.empty() ? dir : canon;
+        const std::string use = canonical(dir); const std::string bank = bankFor(use);
         if (std::find(roots.begin(), roots.end(), use) == roots.end()) roots.push_back(use);
         if (root.empty()) root = use;
         std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
         std::set<std::string> have; for (auto& s : samples) have.insert(s.rel);
-        int n = 0; for (auto& s : collect(use, true, folderTags, old, stop)) if (!have.count(s.rel)) { samples.push_back(std::move(s)); ++n; }
+        int n = 0; for (auto& s : collect(use, bank, folderTags, old)) if (!have.count(s.rel)) { samples.push_back(std::move(s)); ++n; }
         sortSamples(); return n;
     }
     // Look again at every imported folder: new files appear, deleted ones go, your tags and analysis stay. This is what "watch this folder" calls.
@@ -188,7 +203,7 @@ public:
         std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
         const bool banks = roots.size() > 1 || (!samples.empty() && !samples.front().bank.empty());
         std::vector<Sample> out; std::set<std::string> seen;
-        for (auto& r : roots) for (auto& s : collect(r, banks, folderTags, old, stop)) if (seen.insert(s.rel).second) out.push_back(std::move(s));
+        for (auto& r : roots) for (auto& s : collect(r, banks ? bankFor(r) : std::string(), folderTags, old)) if (seen.insert(s.rel).second) out.push_back(std::move(s));
         samples = std::move(out); sortSamples(); return (int) samples.size();
     }
     void sortSamples() { std::sort(samples.begin(), samples.end(), [](const Sample& a, const Sample& b) { return a.rel < b.rel; }); }
@@ -233,14 +248,32 @@ private:
         std::map<std::string, int> c; for (auto& s : samples) { const std::string k = f(s); if (!k.empty()) ++c[k]; }
         std::vector<std::pair<std::string, int>> v(c.begin(), c.end()); std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second > b.second; }); return v;
     }
-    static std::vector<Sample> collect(const std::string& dir, bool withBank, bool folderTags, const std::map<std::string, Sample>& old, const std::atomic<bool>* stop) {
-        namespace fs = std::filesystem; std::error_code ec; std::vector<Sample> out;
-        std::string bank; if (withBank) { bank = utf8(pathOf(dir).filename()); if (bank.empty()) bank = utf8(pathOf(dir).parent_path().filename()); if (bank.empty()) bank = "Samples"; }
-        for (fs::recursive_directory_iterator it(pathOf(dir), fs::directory_options::skip_permission_denied, ec), end; it != end && !ec && !stopped(stop); it.increment(ec)) {
-            if (!it->is_regular_file(ec) || !isAudioFile(utf8(it->path().extension()))) continue;
+    std::vector<std::pair<std::string, std::string>> bankNames;      // canonical folder -> its name in the library
+    std::string bankFor(const std::string& dir) {
+        for (auto& b : bankNames) if (b.first == dir) return b.second;
+        auto taken = [this](const std::string& n) { for (auto& b : bankNames) if (b.second == n) return true; return false; };
+        std::string name = utf8(pathOf(dir).filename()); if (name.empty()) name = utf8(pathOf(dir).parent_path().filename()); if (name.empty()) name = "Samples";
+        if (taken(name)) { const std::string up = utf8(pathOf(dir).parent_path().filename()); if (!up.empty()) name += " (" + up + ")"; const std::string base = name; for (int i = 2; taken(name); ++i) name = base + " " + std::to_string(i); }
+        bankNames.push_back({ dir, name }); return name;
+    }
+    std::vector<Sample> collect(const std::string& dir, const std::string& bank, bool folderTags, const std::map<std::string, Sample>& old) const {
+        namespace fs = std::filesystem; std::vector<Sample> out; const bool withBank = !bank.empty();
+        // Folder by folder, so one that cannot be opened (no rights, a bad disk sector, deleted meanwhile) is skipped and the rest is still read.
+        std::vector<fs::path> todo { pathOf(dir) };
+        while (!todo.empty() && !stopped(stop)) {
+          const fs::path here = std::move(todo.back()); todo.pop_back(); std::error_code ec; fs::directory_iterator it(here, ec), end; if (ec) { if (progress) ++progress->unread; continue; }
+          for (; it != end && !stopped(stop); it.increment(ec)) {
+            if (ec) { if (progress) ++progress->unread; break; }
+            std::error_code fe; const std::string leaf = utf8(it->path().filename());
+            if (it->is_directory(fe) && !it->is_symlink(fe)) {
+                if (leaf == "__MACOSX") continue; const std::string p = utf8(it->path()); bool own = false; for (auto& r : bankNames) own = own || (withBank && r.first == p);      // you added this one by itself: it is read there
+                if (!own) todo.push_back(it->path()); continue;
+            }
+            if (!isAudioFile(utf8(it->path().extension())) || leaf.compare(0, 2, "._") == 0 || !it->is_regular_file(fe)) continue;      // "._kick.wav" is Mac clutter, not a sound
+            if (progress) ++progress->found;
             Sample s; s.path = utf8(it->path()); const std::string rel = it->path().lexically_relative(pathOf(dir)).generic_u8string(); s.rel = withBank ? bank + "/" + rel : rel; s.bank = bank;
             s.name = utf8(it->path().stem()); const auto par = pathOf(s.rel).parent_path().generic_u8string(); s.folder = par == "." ? "" : par;
-            s.bytes = (double) it->file_size(ec);
+            { const auto sz = it->file_size(fe); s.bytes = fe ? 0.0 : (double) sz; }
             s.bpm = guessBpm(s.name); if (s.bpm == 0) s.bpm = guessBpm(s.folder); s.key = guessKey(s.name);
             s.type = guessType(s.name, s.folder); if (!s.type.empty()) s.typeSrc = "name"; s.genre = guessGenre(s.name, s.folder);
             auto o = old.find(s.rel);
@@ -251,6 +284,8 @@ private:
             }
             else if (folderTags) { std::stringstream ss(s.folder); std::string p; while (std::getline(ss, p, '/')) { p = lower(p); p.erase(std::remove_if(p.begin(), p.end(), [](unsigned char c) { return !(std::isalnum(c) || c == ' ' || c == '-'); }), p.end()); if (!p.empty() && std::find(s.tags.begin(), s.tags.end(), p) == s.tags.end()) s.tags.push_back(p); } }
             out.push_back(std::move(s));
+          }
+          if (ec && progress) ++progress->unread;
         }
         std::sort(out.begin(), out.end(), [](const Sample& a, const Sample& b) { return a.rel < b.rel; }); return out;
     }
