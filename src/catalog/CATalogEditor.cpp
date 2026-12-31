@@ -28,6 +28,12 @@ constexpr int kCheek = 30, kContentW = 1140, kBaseW = kContentW + 2 * kCheek, kB
 juce::Font mono(float h) { return s87::numbers(h); }
 juce::Font sans(float h, bool bold = false) { return s87::words(h, bold); }
 
+void drawBar(Graphics& g, juce::Rectangle<float> r, double part)
+{
+    g.setColour(kField); g.fillRoundedRectangle(r, r.getHeight() / 2); g.setColour(kLine); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() / 2, 1.f);
+    auto f = r.reduced(2.f); f = f.withWidth(juce::jmax(f.getHeight(), f.getWidth() * (float) juce::jlimit(0.0, 1.0, part))); g.setColour(kAcc); g.fillRoundedRectangle(f, f.getHeight() / 2);
+}
+
 class Pill : public juce::Button
 {
 public:
@@ -336,19 +342,20 @@ private:
     struct Body : juce::Component { CATalogEditor& o; explicit Body(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintBody(g); } } body { *this };
     struct Table : juce::ListBox      // an empty table says what is going on, in big letters
     {
-        String big, big2;
+        String big, big2; double bar = -1.0;
         void paintOverChildren(Graphics& g) override
         {
             juce::ListBox::paintOverChildren(g); if (big.isEmpty()) return; auto r = getLocalBounds().reduced(50, 0); const auto lines = juce::StringArray::fromLines(big);
             g.setColour(kText); g.setFont(sans(24.f, true)); g.drawFittedText(lines[0], r.removeFromTop(230).removeFromBottom(90), juce::Justification::centredBottom, 3);
             g.setColour(kAcc); g.setFont(sans(18.f)); g.drawFittedText(lines[1], r.removeFromTop(52).withTrimmedTop(6), juce::Justification::centredTop, 2);
-            g.setColour(kDim); g.setFont(sans(14.f)); g.drawFittedText(big2, r.removeFromTop(44), juce::Justification::centredTop, 2);
+            g.setColour(kDim); g.setFont(sans(14.f)); g.drawFittedText(big2, r.removeFromTop(bar >= 0 ? 64 : 44).withTrimmedTop(bar >= 0 ? 34 : 0), juce::Justification::centredTop, 2);
+            if (bar >= 0) drawBar(g, { 70.f, 292.f, (float) getWidth() - 140.f, 12.f }, bar);
         }
     };
     juce::ListBox folderList, tagList; Table table; ListModel folderModel, tagModel; juce::TextEditor search, addTag; juce::ComboBox genreBox, keyBox, sortBox, typeBox;
     ChipBar typeChips, selTags; WaveView wave; DragPad dragPad;
     Card card; std::unique_ptr<juce::TooltipWindow> tips; int shownLook = 0; bool shownEco = false, shownTips = true;
-    String noteLine; bool noteBad = false; int pending = 0;
+    String noteLine, lastNoteText, barText; bool noteBad = false; juce::uint32 noteSince = 0; double bar = -1.0;
     std::vector<const catalog::Sample*> rows; std::vector<Item> folderItems, tagItems; std::set<std::string> tagSel; String folderSel, typeFilter, selRel, statusLine;
     std::unique_ptr<juce::FileChooser> chooser; size_t lastCount = (size_t) -1; juce::uint32 lastRefresh = 0, refreshCost = 0, lastCountShown = 0; bool dirty = false, wasScanning = false, stemPlaying = false; std::vector<catalog::Library::Stem> stems;
     static constexpr int colName = 32, colType = 236, colGenre = 296, colBpm = 358, colKey = 400, colLen = 440, colTags = 496, cx0 = 258;
@@ -429,7 +436,7 @@ private:
         // A replaced library is shown at once: the rows on screen point into the old one. In a very big library one redraw takes a moment, so it waits longer between two.
         if (proc.poll()) dirty = true; const auto t = juce::Time::getMillisecondCounter(); const bool fresh = proc.takeSwapped();
         if (fresh || (dirty && t - lastRefresh > juce::jmax((juce::uint32) 900, refreshCost * 15))) { dirty = false; refresh(); lastRefresh = juce::Time::getMillisecondCounter(); refreshCost = lastRefresh - t; }
-        if (proc.scanning() && t - lastCountShown > 200) { lastCountShown = t; makeStatus(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
+        if ((proc.scanning() || bar >= 0) && t - lastCountShown > 250) { lastCountShown = t; makeStatus(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
         if (proc.prefs.look != looks::index() || proc.prefs.look != shownLook || proc.prefs.eco != shownEco || proc.prefs.bubbles != shownTips) applyPrefs();      // changed in another CATalog window
         if (proc.loadFinished()) { String path; const auto c = proc.takeLoaded(path); if (auto* sel = selected()) if (path == String(sel->path)) showWave(c.get()); }
     }
@@ -474,19 +481,22 @@ private:
         if (genreBox.getSelectedId() > 1) q.genre = genreBox.getText().toStdString(); if (keyBox.getSelectedId() > 1) q.key = keyBox.getText().toStdString();
         const char* sorts[] = { "name", "bpm", "key", "rating", "size" }; q.sort = sorts[juce::jlimit(0, 4, sortBox.getSelectedId() - 1)];
         rows = L.find(q); table.updateContent(); table.repaint(); updateSelection();
-        pending = 0; for (auto& s : L.samples) if (!s.analysed) ++pending;
         updatePanes(); makeStatus(); content.repaint();
     }
     // One line above the table, and big in the empty table, so you always see that something is going on.
     void makeStatus()
     {
-        const auto& L = proc.library; const bool busy = proc.scanning(); const auto& n = proc.note();
-        statusLine = String((int) rows.size()) + " of " + String((int) L.samples.size()) + " samples in " + String((int) L.roots.size()) + " folder(s)." + (pending && ! busy ? "  Analysing " + String(pending) + " more..." : String());
-        if (busy) statusLine = "Reading your folders: " + String(proc.foundSoFar()) + " sounds found so far...";
-        noteLine = busy ? String() : n.text; noteBad = n.problem;
-        table.big = L.samples.empty() ? (busy ? "Reading your folders\n" + String(proc.foundSoFar()) + " sounds found so far" : (n.text.isNotEmpty() ? n.text : String("Nothing here yet\nClick Import folder and pick a folder with sounds. Subfolders are included."))) : String();
-        table.big2 = busy ? String("A big folder on a hard disk can take a few minutes. You can keep this window open and wait.") : String();
-        table.repaint(); body.repaint();
+        const auto& L = proc.library; const auto b = proc.busy(); const auto& n = proc.note(); if (n.text != lastNoteText) { lastNoteText = n.text; noteSince = juce::Time::getMillisecondCounter(); }
+        const String pct = (b.part < 0.1 ? String(b.part * 100.0, 1) : String(juce::jmin(99, (int) (b.part * 100.0)))) + " %", left = Eta::words(b.left);
+        statusLine = String(countWords((long long) rows.size())) + " of " + String(countWords((long long) L.samples.size())) + " samples in " + String((int) L.roots.size()) + " folder(s).";
+        bar = b.on ? b.part : -1.0;
+        if (b.on) barText = b.reading ? "Reading your folders: about " + pct + "   |   " + String(countWords(b.done)) + " sounds, " + String(sizeWords(b.bytes)) + "   |   " + left
+                                      : "Listening for type, BPM and key: " + pct + "   |   " + String(countWords(b.done)) + " of " + String(countWords(b.total)) + " sounds   |   " + String(sizeWords(b.bytes)) + " of " + String(sizeWords(b.totalBytes)) + "   |   " + left;
+        const bool fresh = juce::Time::getMillisecondCounter() - noteSince < 12000; noteLine = (b.on && ! fresh) || b.reading ? String() : n.text; noteBad = n.problem;      // the result stays a moment, then the bar has the line
+        table.bar = L.samples.empty() && b.reading ? b.part : -1.0;
+        table.big = L.samples.empty() ? (b.reading ? "Reading your folders\nabout " + pct + ", " + left : (n.text.isNotEmpty() ? n.text : String("Nothing here yet\nClick Import folder and pick a folder with sounds. Subfolders are included."))) : String();
+        table.big2 = b.reading ? String(countWords(b.done)) + " sounds, " + String(sizeWords(b.bytes)) + ", in " + String(countWords(b.folders)) + " folders so far" : String();
+        table.repaint(); body.repaint(0, 188, 864, 24); body.repaint(0, 706, 864, 34);
     }
     void paintContent(Graphics& g)
     {
@@ -521,7 +531,9 @@ private:
             lab("TAGS ON THIS SAMPLE", 874, 488);
             for (int i = 0; i < 5; ++i) { juce::Path sp; sp.addStar({ (float) (874 + 138 + i * 22 + 10), 609.f }, 5, 4.f, 9.f); if (i < s->rating) { g.setColour(kGold); g.fillPath(sp); } else { g.setColour(kEdge); g.strokePath(sp, juce::PathStrokeType(1.f)); } }
         }
-        if (noteLine.isNotEmpty()) { g.setColour(noteBad ? kGold : kAcc); g.setFont(sans(14.f, true)); g.drawFittedText(noteLine, 14, 710, 844, 30, juce::Justification::centredLeft, 2); }
+        if (bar >= 0) drawBar(g, { 14.f, 729.f, 844.f, 8.f }, bar);
+        if (noteLine.isNotEmpty()) { g.setColour(noteBad ? kGold : kAcc); g.setFont(sans(14.f, true)); g.drawFittedText(noteLine, 14, bar >= 0 ? 707 : 710, 844, bar >= 0 ? 20 : 30, juce::Justification::centredLeft, bar >= 0 ? 1 : 2); }
+        else if (bar >= 0) { g.setColour(kText); g.setFont(sans(14.f)); g.drawText(barText, 14, 707, 844, 20, juce::Justification::centredLeft, true); }
         else { g.setColour(kDim); g.setFont(mono(11.f)); g.drawText("Hover a control for help", 14, 722, 700, 16, juce::Justification::left); }
     }
     void mouseUp(const juce::MouseEvent& e) override

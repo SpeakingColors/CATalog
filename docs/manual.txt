@@ -12,11 +12,11 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 - Click a sample to listen. Double click to mark it as a favourite.
 - Drag to DAW puts the selected sample on a track.
 - Your folders are read in the background when you open the window. The first time, a big library takes a while to analyse; what was heard is remembered for next time.
-- While folders are read you see how many sounds were found so far. A big library on a hard disk can take a few minutes. At the end CATalog says what was added, or why nothing was.
+- A progress bar shows how far it is, how many sounds and how much space were found, and about how long it still takes. First CATalog reads your folders; the list then appears and is ready to use. After that it listens to each sound for type, BPM and key, with its own bar. A big library can take hours the first time; you can close the window, it carries on next time. At the end CATalog says what was added, or why nothing was.
 - Sounds you download with Splice are normal files: import the folder where Splice keeps them, like any other. New files are found each time you open the window; import the same folder again to look right away.
 
 # Settings
-- Look: CATalog Green, Neon Navy, Purple Soda Pop or PurrOne Charcoal. Every CATalog window follows.
+- Look: Purple Soda Pop (the default), CATalog Green, Neon Navy or PurrOne Charcoal. Every CATalog window follows.
 - Info bubbles: a short explanation when you rest the mouse on a control for a second.
 - Eco mode: fewer screen updates. The sound is not affected.
 

@@ -1,6 +1,7 @@
 #include <ctime>
 // Core tests for CATalog. Pure C++, no JUCE. A small library of empty files is built in a temp folder.
 #include "../src/core/Library.h"
+#include "../src/catalog/Eta.h"
 #include <cstdio>
 #include <cstdint>
 #include <cmath>
@@ -167,7 +168,7 @@ static void testMessy() {
     fs::create_symlink("/nowhere", r / "one/SAMPLES/dead.wav", ec); fs::create_directory_symlink(r / "one", r / "one/SAMPLES/loop", ec); fs::create_directory_symlink(r / "one", r / "link", ec);
     #endif
     Library L; Library::Progress pr; L.progress = &pr; const auto A = (r / "one/SAMPLES").string(), B = (r / "two/SAMPLES").string(); L.announce({ A, B });
-    CHECK(L.importFolder(A) == 2 && pr.found == 2, "clutter and dead links left out (%d)", pr.found.load());
+    CHECK(L.importFolder(A) == 2 && pr.found == 2 && pr.folders == 2 && std::fabs(pr.part - 1.0) < 1e-9, "clutter and dead links left out (%d)", pr.found.load());
     CHECK(L.importFolder(B) == 2 && L.byRel("SAMPLES/a.wav") && L.byRel("SAMPLES (two)/a.wav") && L.byRel("SAMPLES (two)/b.wav"), "two folders with one name: none hides the other");
     CHECK(L.rescanAll() == 4, "still all there after looking again"); Library M; M.announce({ A, B }); M.importFolder(B); CHECK(M.byRel("SAMPLES (two)/a.wav") != nullptr, "same name when the first drive is unplugged");
     Library N; const auto Z = (r / "one/SAMPLES/Zed").string(); N.announce({ Z, A }); N.importFolder(Z); N.importFolder(A); CHECK(N.samples.size() == 2 && N.byRel("Zed/z.wav") && !N.byRel("SAMPLES/Zed/z.wav"), "a folder you added first is not counted twice");
@@ -177,7 +178,14 @@ static void testMessy() {
     #endif
     fs::remove_all(r, ec);
 }
+static void testEta() {
+    Eta e; CHECK(e.left() < 0, "no guess at the start"); for (int i = 0; i <= 200; ++i) e.update(i * 0.25, i * 0.001); CHECK(std::fabs(e.left() - 200.0) < 1.0, "steady speed: %f", e.left());
+    for (int i = 1; i <= 400; ++i) e.update(50 + i * 0.25, 0.2 + i * 0.0005); CHECK(std::fabs(e.left() - 300.0) < 3.0, "follows a new speed within a minute: %f", e.left()); e.update(500, 0.4); CHECK(e.left() < 0, "a closed window does not count");
+    CHECK(Eta::words(-1) == "working out the time left" && Eta::words(3) == "a few seconds left" && Eta::words(33) == "about 35 seconds left" && Eta::words(61) == "about 1 minute left" && Eta::words(600) == "about 10 minutes left" && Eta::words(4800) == "about 1 h 20 min left" && Eta::words(7190) == "about 2 h left", "time in words");
+    CHECK(countWords(999) == "999" && countWords(1000) == "1,000" && countWords(1234567) == "1,234,567" && sizeWords(543e9) == "543 GB" && sizeWords(2.14e9) == "2.1 GB" && sizeWords(5e6) == "5 MB", "numbers in words");
+}
 int main() {
+    testEta();
     testMessy();
     testBigAndAway();
     testWords(); testImport(); testStems(); testAnalysis();

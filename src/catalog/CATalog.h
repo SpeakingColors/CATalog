@@ -13,6 +13,7 @@
 #include "../core/Library.h"
 #include <utility>
 #include "Player.h"
+#include "Eta.h"
 #ifndef CATALOG_FX
  #define CATALOG_FX 0
 #endif
@@ -47,10 +48,12 @@ public:
     void importFolder(const juce::File& dir);              // adds a folder and all its subfolders (in the background); note() says what came of it
     struct Note { juce::String text; bool problem = false; };
     const Note& note() const { return lastNote; }          // what happened to the last folder you added, for the screen
-    int foundSoFar() const { return progress.found.load(); }   // sounds found while folders are being read
+    // Something long is going on: reading folders, or listening to the sounds for type, BPM and key.
+    struct Busy { bool on = false, reading = false; double part = 0, left = -1; long long done = 0, total = 0; double bytes = 0, totalBytes = 0; int folders = 0; };
+    Busy busy();
     bool takeSwapped() { return std::exchange(swapped, false); }   // the library was replaced: every pointer into the old one is gone
     bool scanning() const { return scans.load() > 0; }     // folders are being read
-    struct Prefs { int look = 0; bool bubbles = true, eco = false; } prefs;      // shared by every CATalog; saved with savePrefs()
+    struct Prefs { int look = 0; /* Purple Soda Pop */ bool bubbles = true, eco = false; } prefs;      // shared by every CATalog; saved with savePrefs()
     void savePrefs() { saveSettings(); settingsStamp = stampOf("settings.txt"); }
     void saveMeta();
     catalog::Library library; juce::File watchFolder;      // set by older versions (the Splice tab): still looked at every 5 seconds while the window is open
@@ -71,7 +74,7 @@ public:
     double currentRate() const { return rate.load(); }
 
 private:
-    struct Heard { std::string rel; catalog::AudioInfo info; };
+    struct Heard { size_t at; int gen; catalog::AudioInfo info; };
     static juce::File dataFile(const char* name);
     void addRoot(const juce::File&); void readSettings(); void saveSettings() const; void scan(bool lookAgain); void analyseSome();
     std::unique_ptr<juce::AudioFormatReader> reader(const juce::File& f) { return std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(f)); }
@@ -81,13 +84,13 @@ private:
     std::vector<std::string> wanted;                                // every folder you added, also those on a drive that is not plugged in now
     bool opened = false, heardUnsaved = false; juce::int64 nextWatch = 0, nextShared = 0, nextHeardSave = 0; juce::String metaStamp, settingsStamp;
     std::string watchSig;
-    std::atomic<bool> quit { false }, analysing { false }, watching { false }; std::atomic<int> scans { 0 }, loadId { 0 };
+    std::atomic<bool> quit { false }, watching { false }; std::atomic<int> scans { 0 }, loadId { 0 }, analysing { 0 }; int generation = 0; size_t nextToHear = 0; long long heardCount = 0; double heardBytes = 0, allBytes = 0; Eta readEta, hearEta; void countHeard();
     std::mutex results; std::unique_ptr<catalog::Library> scanned; std::vector<Heard> heard; std::string newSig; bool sigReady = false; ClipPtr loaded; juce::String loadedPath; std::atomic<bool> loadedNew { false };
     static juce::String stampOf(const char* name);
     juce::StringArray fromProject; std::atomic<bool> projectFolder { false };
     std::atomic<float> peakL { 0.f }, peakR { 0.f }; std::atomic<double> seenBpm { 0.0 }, rate { 1.0 };
     float lastGain = -1.f;   // audio thread only: gain at the end of the previous block (negative = not set yet)
     static constexpr int ringSize = 4096; std::array<std::atomic<float>, ringSize> ring {}; std::atomic<int> ringPos { 0 };
-    std::unique_ptr<juce::ThreadPool> worker, loader;               // made when the window opens; last members, so they end first
+    std::unique_ptr<juce::ThreadPool> worker, loader, listeners;               // made when the window opens; last members, so they end first
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CATalogProcessor)
 };

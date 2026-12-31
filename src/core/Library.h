@@ -165,7 +165,12 @@ public:
     const std::atomic<bool>* stop = nullptr;   // set it to end a long folder scan early (the plugin is closing)
     struct Stem { std::string kind, rel; };
     // Live numbers while folders are read, for the screen: sounds found so far, and folders that could not be opened (they are skipped, the rest is read).
-    struct Progress { std::atomic<int> found { 0 }, unread { 0 }; };
+    struct Progress
+    {
+        std::atomic<int> found { 0 }, unread { 0 }, folders { 0 }; std::atomic<double> bytes { 0 }, part { 0 };
+        double base = 0, share = 1;      // this folder's piece of the whole bar, set before each import
+        void reset() { found = 0; unread = 0; folders = 0; bytes = 0; part = 0; base = 0; share = 1; }
+    };
     Progress* progress = nullptr;
 
     // Scan one folder tree (all subfolders) and make it the whole library. Relative paths are relative to that folder. Tags, favourites,
@@ -203,7 +208,7 @@ public:
         std::map<std::string, Sample> old; for (auto& s : samples) old[s.rel] = s;
         const bool banks = roots.size() > 1 || (!samples.empty() && !samples.front().bank.empty());
         std::vector<Sample> out; std::set<std::string> seen;
-        for (auto& r : roots) for (auto& s : collect(r, banks ? bankFor(r) : std::string(), folderTags, old)) if (seen.insert(s.rel).second) out.push_back(std::move(s));
+        for (auto& r : roots) { for (auto& s : collect(r, banks ? bankFor(r) : std::string(), folderTags, old)) if (seen.insert(s.rel).second) out.push_back(std::move(s)); if (progress) progress->base += progress->share; }
         samples = std::move(out); sortSamples(); return (int) samples.size();
     }
     void sortSamples() { std::sort(samples.begin(), samples.end(), [](const Sample& a, const Sample& b) { return a.rel < b.rel; }); }
@@ -259,21 +264,25 @@ private:
     std::vector<Sample> collect(const std::string& dir, const std::string& bank, bool folderTags, const std::map<std::string, Sample>& old) const {
         namespace fs = std::filesystem; std::vector<Sample> out; const bool withBank = !bank.empty();
         // Folder by folder, so one that cannot be opened (no rights, a bad disk sector, deleted meanwhile) is skipped and the rest is still read.
-        std::vector<fs::path> todo { pathOf(dir) };
+        // Nobody knows beforehand how much there is, so the bar works like this: every folder gets an equal piece of the folder it is in. It never runs backwards.
+        struct Job { fs::path dir; double piece; }; std::vector<Job> todo; todo.push_back({ pathOf(dir), 1.0 }); double done = 0;
         while (!todo.empty() && !stopped(stop)) {
-          const fs::path here = std::move(todo.back()); todo.pop_back(); std::error_code ec; fs::directory_iterator it(here, ec), end; if (ec) { if (progress) ++progress->unread; continue; }
+          const Job job = std::move(todo.back()); todo.pop_back(); const fs::path& here = job.dir; const size_t before = todo.size();
+          struct Tick { Progress* p; std::vector<Job>& todo; const double piece; const size_t before; double& done;
+              ~Tick() { const size_t kids = todo.size() - before; const double each = piece / (double) (kids + 1); for (size_t i = before; i < todo.size(); ++i) todo[i].piece = each; done += each; if (p) { ++p->folders; p->part = p->base + p->share * done; } } } tick { progress, todo, job.piece, before, done };
+           std::error_code ec; fs::directory_iterator it(here, ec), end; if (ec) { if (progress) ++progress->unread; continue; }
           for (; it != end && !stopped(stop); it.increment(ec)) {
             if (ec) { if (progress) ++progress->unread; break; }
             std::error_code fe; const std::string leaf = utf8(it->path().filename());
             if (it->is_directory(fe) && !it->is_symlink(fe)) {
                 if (leaf == "__MACOSX") continue; const std::string p = utf8(it->path()); bool own = false; for (auto& r : bankNames) own = own || (withBank && r.first == p);      // you added this one by itself: it is read there
-                if (!own) todo.push_back(it->path()); continue;
+                if (!own) todo.push_back({ it->path(), 0.0 }); continue;
             }
             if (!isAudioFile(utf8(it->path().extension())) || leaf.compare(0, 2, "._") == 0 || !it->is_regular_file(fe)) continue;      // "._kick.wav" is Mac clutter, not a sound
             if (progress) ++progress->found;
             Sample s; s.path = utf8(it->path()); const std::string rel = it->path().lexically_relative(pathOf(dir)).generic_u8string(); s.rel = withBank ? bank + "/" + rel : rel; s.bank = bank;
             s.name = utf8(it->path().stem()); const auto par = pathOf(s.rel).parent_path().generic_u8string(); s.folder = par == "." ? "" : par;
-            { const auto sz = it->file_size(fe); s.bytes = fe ? 0.0 : (double) sz; }
+            { const auto sz = it->file_size(fe); s.bytes = fe ? 0.0 : (double) sz; if (progress) progress->bytes = progress->bytes.load() + s.bytes; }
             s.bpm = guessBpm(s.name); if (s.bpm == 0) s.bpm = guessBpm(s.folder); s.key = guessKey(s.name);
             s.type = guessType(s.name, s.folder); if (!s.type.empty()) s.typeSrc = "name"; s.genre = guessGenre(s.name, s.folder);
             auto o = old.find(s.rel);

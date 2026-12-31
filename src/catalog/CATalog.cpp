@@ -11,7 +11,7 @@ CATalogProcessor::CATalogProcessor()
 {
     formats.registerBasicFormats();      // wav, aiff, flac, ogg, mp3 (JUCE_USE_MP3AUDIOFORMAT), plus m4a / aac / wma where the OS decoder exists
 }
-CATalogProcessor::~CATalogProcessor() { quit = true; ++loadId; loader.reset(); worker.reset(); if (heardUnsaved) library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
+CATalogProcessor::~CATalogProcessor() { quit = true; ++loadId; loader.reset(); listeners.reset(); worker.reset(); if (heardUnsaved) library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
 
 // ----- sound -----
 void CATalogProcessor::prepareToPlay(double sr, int maxBlock) { player.prepare(sr); mix.setSize(2, std::max(64, maxBlock)); lastGain = -1.f; }
@@ -95,6 +95,7 @@ void CATalogProcessor::open()
     if (opened) return; opened = true; library.stop = &quit; library.progress = &progress;
     const auto quiet = juce::ThreadPoolOptions().withThreadName("CATalog").withNumberOfThreads(1);
     worker = std::make_unique<juce::ThreadPool>(quiet.withDesiredThreadPriority(juce::Thread::Priority::low)); loader = std::make_unique<juce::ThreadPool>(quiet);
+    listeners = std::make_unique<juce::ThreadPool>(quiet.withNumberOfThreads(juce::jlimit(1, 3, juce::SystemStats::getNumCpus() / 3)).withDesiredThreadPriority(juce::Thread::Priority::low));
     readSettings(); poll(); if (! wanted.empty()) scan(false);
 }
 // Every way this can end says so on screen: silence looks like a broken button.
@@ -111,38 +112,56 @@ void CATalogProcessor::importFolder(const juce::File& dir)
 // Reads the folders on a copy of the library, off the screen's thread. poll() swaps it in when it is ready.
 void CATalogProcessor::scan(bool lookAgain)
 {
-    if (scans.load() == 0) { progress.found = 0; progress.unread = 0; } ++scans; auto copy = std::make_shared<catalog::Library>(library); auto roots = wanted; const auto meta = dataFile("meta.txt").getFullPathName().toStdString(), ears = dataFile("analysis.txt").getFullPathName().toStdString();
+    if (scans.load() == 0) { progress.reset(); readEta.reset(); } ++scans; auto copy = std::make_shared<catalog::Library>(library); auto roots = wanted; const auto meta = dataFile("meta.txt").getFullPathName().toStdString(), ears = dataFile("analysis.txt").getFullPathName().toStdString();
     worker->addJob([this, copy, roots, lookAgain, meta, ears]
     {
         auto& lib = *copy;
-        try { lib.announce(roots); if (lookAgain) lib.rescanAll(); for (auto& r : roots) if (! quit.load()) { if (std::find(lib.roots.begin(), lib.roots.end(), catalog::Library::canonical(r)) == lib.roots.end()) lib.importFolder(r); } if (! quit.load()) { lib.loadMeta(meta); lib.loadAnalysis(ears); } } catch (...) {}      // a folder that disappears half way: keep what was read
+        try { lib.announce(roots); std::vector<std::string> fresh; for (auto& r : roots) if (std::find(lib.roots.begin(), lib.roots.end(), catalog::Library::canonical(r)) == lib.roots.end() && juce::File(juce::String(r)).isDirectory()) fresh.push_back(r);
+            const double pieces = (double) juce::jmax((size_t) 1, fresh.size() + (lookAgain ? lib.roots.size() : 0)); progress.share = 1.0 / pieces; if (lookAgain) lib.rescanAll(); int nth = lookAgain ? (int) lib.roots.size() : 0;
+            for (auto& r : fresh) if (! quit.load()) { progress.base = nth++ / pieces; if (std::find(lib.roots.begin(), lib.roots.end(), catalog::Library::canonical(r)) == lib.roots.end()) lib.importFolder(r); } if (! quit.load()) { lib.loadMeta(meta); lib.loadAnalysis(ears); } } catch (...) {}      // a folder that disappears half way: keep what was read
         if (! quit.load()) { const std::lock_guard<std::mutex> k(results); scanned = std::make_unique<catalog::Library>(std::move(lib)); } --scans;
     });
 }
+void CATalogProcessor::countHeard()      // a new library: start the counting again
+{
+    ++generation; nextToHear = 0; heardCount = 0; heardBytes = allBytes = 0; hearEta.reset(); for (auto& s : library.samples) { allBytes += s.bytes; if (s.analysed) { ++heardCount; heardBytes += s.bytes; } }
+}
+CATalogProcessor::Busy CATalogProcessor::busy()
+{
+    Busy b; const double now = nowMs() * 0.001;
+    if (scanning()) { b.on = b.reading = true; b.done = progress.found; b.bytes = progress.bytes; b.folders = progress.folders; b.part = juce::jlimit(0.0, 1.0, progress.part.load()); readEta.update(now, b.part); b.left = readEta.left(); return b; }
+    b.total = (long long) library.samples.size(); b.done = heardCount; b.bytes = heardBytes; b.totalBytes = allBytes; if (b.total == 0 || b.done >= b.total) return b;
+    b.on = true; b.part = (double) b.done / (double) b.total; hearEta.update(now, b.part); b.left = hearEta.left(); return b;
+}
+// Listens to the next sounds in the background, on a few quiet threads.
 void CATalogProcessor::analyseSome()
 {
-    std::vector<std::pair<std::string, std::string>> todo; for (auto& s : library.samples) if (! s.analysed) { todo.push_back({ s.rel, s.path }); if (todo.size() >= 16) break; } if (todo.empty()) return;
-    analysing = true;
-    worker->addJob([this, todo]
+    auto& all = library.samples; const int gen = generation;
+    for (int job = 0; job < listeners->getNumThreads(); ++job)
     {
-        for (auto& t : todo)
+        std::vector<std::pair<size_t, std::string>> todo; for (; nextToHear < all.size() && todo.size() < 24; ++nextToHear) if (! all[nextToHear].analysed) todo.push_back({ nextToHear, all[nextToHear].path }); if (todo.empty()) return;
+        ++analysing;
+        listeners->addJob([this, todo, gen]
         {
-            if (quit.load()) break; Heard h { t.first, {} };
-            try
+            for (auto& t : todo)
             {
-                if (auto r = reader(juce::File(juce::String(t.second)))) if (r->lengthInSamples > 0 && r->sampleRate > 0)
+                if (quit.load()) break; Heard h { t.first, gen, {} };
+                try
                 {
-                    const int n = (int) std::min<juce::int64>(r->lengthInSamples, (juce::int64) (r->sampleRate * 40.0));         // the first 40 seconds are enough
-                    juce::AudioBuffer<float> buf((int) r->numChannels, n); r->read(buf.getArrayOfWritePointers(), buf.getNumChannels(), 0, n);
-                    std::vector<float> mono((size_t) n, 0.f); for (int c = 0; c < buf.getNumChannels(); ++c) { const float* p = buf.getReadPointer(c); for (int i = 0; i < n; ++i) mono[(size_t) i] += p[i] / (float) buf.getNumChannels(); }
-                    h.info = catalog::analyse(mono, r->sampleRate); h.info.duration = (double) r->lengthInSamples / r->sampleRate;
+                    if (auto r = reader(juce::File(juce::String(t.second)))) if (r->lengthInSamples > 0 && r->sampleRate > 0)
+                    {
+                        const int n = (int) std::min<juce::int64>(r->lengthInSamples, (juce::int64) (r->sampleRate * 40.0));         // the first 40 seconds are enough
+                        juce::AudioBuffer<float> buf((int) r->numChannels, n); r->read(buf.getArrayOfWritePointers(), buf.getNumChannels(), 0, n);
+                        std::vector<float> mono((size_t) n, 0.f); for (int c = 0; c < buf.getNumChannels(); ++c) { const float* p = buf.getReadPointer(c); for (int i = 0; i < n; ++i) mono[(size_t) i] += p[i] / (float) buf.getNumChannels(); }
+                        h.info = catalog::analyse(mono, r->sampleRate); h.info.duration = (double) r->lengthInSamples / r->sampleRate;
+                    }
                 }
+                catch (...) {}
+                const std::lock_guard<std::mutex> k(results); heard.push_back(std::move(h));
             }
-            catch (...) {}
-            const std::lock_guard<std::mutex> k(results); heard.push_back(std::move(h));
-        }
-        analysing = false;
-    });
+            --analysing;
+        });
+    }
 }
 bool CATalogProcessor::poll()
 {
@@ -152,19 +171,19 @@ bool CATalogProcessor::poll()
     { const std::lock_guard<std::mutex> k(results); lib = std::move(scanned); ears.swap(heard); if (sigReady) { sig = newSig; gotSig = true; sigReady = false; } }
     if (lib)
     {
-        lib->keepEditsFrom(library); library = std::move(*lib); changed = swapped = true;
+        lib->keepEditsFrom(library); library = std::move(*lib); changed = swapped = true; countHeard();
         if (adding.isNotEmpty() && ! scanning())
         {
             const auto now = library.samples.size(); const int added = now > countBefore ? (int) (now - countBefore) : 0, un = progress.unread.load();
-            lastNote = added > 0 ? Note { "Added " + juce::String(added) + " sounds from \"" + adding + "\"." + (un > 0 ? " " + juce::String(un) + (un == 1 ? " folder" : " folders") + " could not be read and were skipped." : juce::String()), un > 0 }
+            lastNote = added > 0 ? Note { "Added " + juce::String(countWords(added)) + " sounds from \"" + adding + "\"." + (un > 0 ? " " + juce::String(un) + (un == 1 ? " folder" : " folders") + " could not be read and were skipped." : juce::String()), un > 0 }
                                  : Note { "No sounds found in \"" + adding + "\". CATalog reads wav, aiff, flac, mp3, ogg, m4a and more, but not inside zip or rar files.", true };
             adding.clear();
         }
     }
-    for (auto& h : ears) if (auto* s = library.byRel(h.rel)) { if (h.info.ok) catalog::Library::applyAnalysis(*s, h.info); s->analysed = true; if (s->duration <= 0) s->duration = h.info.duration; changed = heardUnsaved = true; }      // unreadable files count as done, so they are not tried again and again
-    if (heardUnsaved && ((ears.empty() && ! analysing.load()) || t > nextHeardSave)) { nextHeardSave = t + 30000; heardUnsaved = false; dataFile("x").getParentDirectory().createDirectory(); library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
+    for (auto& h : ears) if (h.gen == generation && h.at < library.samples.size()) { auto* s = &library.samples[h.at]; if (! s->analysed) { ++heardCount; heardBytes += s->bytes; } if (h.info.ok) catalog::Library::applyAnalysis(*s, h.info); s->analysed = true; if (s->duration <= 0) s->duration = h.info.duration; changed = heardUnsaved = true; }      // unreadable files count as done, so they are not tried again and again
+    if (heardUnsaved && ((ears.empty() && analysing.load() == 0) || t > nextHeardSave)) { nextHeardSave = t + 30000; heardUnsaved = false; dataFile("x").getParentDirectory().createDirectory(); library.saveAnalysis(dataFile("analysis.txt").getFullPathName().toStdString()); }
     if (gotSig) { if (! watchSig.empty() && sig != watchSig) scan(true); watchSig = sig; }
-    if (! scanning() && ! analysing.load()) analyseSome();
+    if (! scanning() && analysing.load() == 0) analyseSome();
     if (t > nextWatch && ! watching.load() && watchFolder != juce::File())
     {
         nextWatch = t + 5000; watching = true; const auto dir = watchFolder.getFullPathName().toStdString();
