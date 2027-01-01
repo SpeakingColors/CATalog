@@ -5,6 +5,7 @@
 //  - groups() makes the list for the screen; protect() makes sure that one copy of every sound always stays.
 #pragma once
 #include "Library.h"
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <functional>

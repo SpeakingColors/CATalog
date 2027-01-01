@@ -216,8 +216,8 @@ CATalogProcessor::Work CATalogProcessor::doublesWork()
 // The text inside a project file. Ableton packs it with gzip, Studio One and DAWproject with zip, the others are plain or binary.
 static void namesFrom(const juce::File& f, std::set<std::string>& out)
 {
-    juce::FileInputStream in(f); if (! in.openedOk()) throw std::runtime_error("closed"); char m[2] = {}; in.read(m, 2); in.setPosition(0); constexpr juce::int64 most = 600ll << 20;
-    auto take = [&out](juce::InputStream& s, bool wide) { juce::MemoryBlock b; s.readIntoMemoryBlock(b, (ssize_t) most); if (b.isEmpty()) throw std::runtime_error("empty"); catalog::soundNamesIn(std::string((const char*) b.getData(), b.getSize()), out, wide); };
+    juce::FileInputStream in(f); if (! in.openedOk()) throw std::runtime_error("closed"); char m[2] = {}; in.read(m, 2); in.setPosition(0); static constexpr juce::int64 most = 600ll << 20;
+    auto take = [&out](juce::InputStream& s, bool wide) { juce::MemoryBlock b; s.readIntoMemoryBlock(b, (juce::pointer_sized_int) most); if (b.isEmpty()) throw std::runtime_error("empty"); catalog::soundNamesIn(std::string((const char*) b.getData(), b.getSize()), out, wide); };
     if (m[0] == '\x1f' && m[1] == '\x8b') { juce::GZIPDecompressorInputStream z(&in, false, juce::GZIPDecompressorInputStream::gzipFormat); take(z, false); }
     else if (m[0] == 'P' && m[1] == 'K') { juce::ZipFile z(f); for (int i = 0; i < z.getNumEntries(); ++i) { auto* e = z.getEntry(i); if (e->uncompressedSize <= 0 || e->uncompressedSize > (300 << 20) || catalog::isAudioFile(juce::File::createFileWithoutCheckingPath("/" + e->filename).getFileExtension().toStdString())) continue; if (std::unique_ptr<juce::InputStream> s { z.createStreamForEntry(i) }) take(*s, false); } }
     else take(in, true);
