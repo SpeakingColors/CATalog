@@ -11,6 +11,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "../core/Library.h"
+#include "../core/Doubles.h"
 #include <utility>
 #include "Player.h"
 #include "Eta.h"
@@ -58,6 +59,24 @@ public:
     void saveMeta();
     catalog::Library library; juce::File watchFolder;      // set by older versions (the Splice tab): still looked at every 5 seconds while the window is open
 
+    // ----- doubles -----
+    struct Gone { juce::String from, to, kept; double bytes = 0; };
+    struct Work { bool on = false; juce::String text; double part = 0; };
+    void findDoubles();                                     // in the background; what was compared before is remembered
+    void stopDoubles() { dblStop = true; }
+    Work doublesWork();                                     // what is going on, for the bar
+    bool doublesReady() const { return dbl != nullptr; }
+    void moveOut(bool folders);                             // the copies marked Remove go to the folder "Removed by CATalog". Nothing is deleted
+    void putBack(int which);                                // -1 = all
+    void deleteGone();                                      // for good, only what moveOut() put aside
+    void addProjectFolder(const juce::File&);
+    void markAgain() { if (dbl) dbl->protect(doubles.folders, doubles.sounds); }
+    catalog::Doubles::Result doubles; std::vector<Gone> gone; std::vector<std::string> projectDirs; juce::String doublesNote; bool doublesBad = false; int doublesCount = 0;      // the count goes up when the list changed
+    struct Wave { std::vector<float> peaks; double seconds = 0; bool ready = false; };
+    const Wave& waveOf(const juce::String& path);           // small picture of a file; empty until it is read
+    void listen(const juce::String& path, double at);       // plays any file from this second
+    void hush() { player.stop(); }
+
     // ----- preview -----
     void select(const catalog::Sample& s, bool play);      // loads the sample in the background, then plays it if asked
     void replay() { player.replay(); }
@@ -86,11 +105,14 @@ private:
     std::string watchSig;
     std::atomic<bool> quit { false }, watching { false }; std::atomic<int> scans { 0 }, loadId { 0 }, analysing { 0 }; int generation = 0; size_t nextToHear = 0; long long heardCount = 0; double heardBytes = 0, allBytes = 0; Eta readEta, hearEta; void countHeard();
     std::mutex results; std::unique_ptr<catalog::Library> scanned; std::vector<Heard> heard; std::string newSig; bool sigReady = false; ClipPtr loaded; juce::String loadedPath; std::atomic<bool> loadedNew { false };
+    std::unique_ptr<catalog::Doubles> dbl; std::atomic<bool> dblStop { false }, dblOn { false }; std::atomic<int> dblStep { 0 }; std::atomic<double> dblPart { 0 }; std::atomic<catalog::Doubles*> dblNow { nullptr }; Eta dblEta; int dblEtaStep = -1;
+    struct DblDone { std::unique_ptr<catalog::Doubles> d; catalog::Doubles::Result r; bool found = false, moved = false, again = false, bad = false; juce::String note; std::vector<Gone> gone; }; std::unique_ptr<DblDone> dblDone; void work(std::function<std::unique_ptr<DblDone>()>); void saveGone(const std::vector<Gone>&) const; void readGone();
+    std::map<juce::String, Wave> waves; std::vector<std::pair<juce::String, Wave>> wavesDone; juce::File binFor(const juce::File&) const;
     static juce::String stampOf(const char* name);
     juce::StringArray fromProject; std::atomic<bool> projectFolder { false };
     std::atomic<float> peakL { 0.f }, peakR { 0.f }; std::atomic<double> seenBpm { 0.0 }, rate { 1.0 };
     float lastGain = -1.f;   // audio thread only: gain at the end of the previous block (negative = not set yet)
     static constexpr int ringSize = 4096; std::array<std::atomic<float>, ringSize> ring {}; std::atomic<int> ringPos { 0 };
-    std::unique_ptr<juce::ThreadPool> worker, loader, listeners;               // made when the window opens; last members, so they end first
+    std::unique_ptr<juce::ThreadPool> worker, loader, listeners, doubler, painter;               // made when the window opens; last members, so they end first
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CATalogProcessor)
 };

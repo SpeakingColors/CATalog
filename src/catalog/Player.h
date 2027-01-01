@@ -25,13 +25,13 @@ public:
         table[(size_t) (kCross * kRes + 1)] = 0.f;
     }
     // --- message or loader thread
-    void setClip(ClipPtr c, bool play)
+    void setClip(ClipPtr c, bool play, double at = 0.0)      // at: seconds into the sound
     {
         const std::lock_guard<std::mutex> k(keepLock); if (c) keep.push_back(c);
-        { const juce::SpinLock::ScopedLockType l(handover); next = std::move(c); nextPlays = play; hasNext = true; }
+        { const juce::SpinLock::ScopedLockType l(handover); next = std::move(c); nextPlays = play; nextAt = at; hasNext = true; }
     }
     void tidy() { const std::lock_guard<std::mutex> k(keepLock); keep.erase(std::remove_if(keep.begin(), keep.end(), [](auto& c) { return c.use_count() == 1; }), keep.end()); }
-    void replay() { wantPlay = true; }
+    void replay(double at = 0.0) { wantAt = at; wantPlay = true; }
     void stop() { wantStop = true; }
     std::atomic<bool> loop { false }; std::atomic<bool> playing { false }; std::atomic<double> seconds { 0.0 };
 
@@ -40,9 +40,9 @@ public:
     void begin()     // once per block
     {
         const juce::SpinLock::ScopedTryLockType l(handover);
-        if (l.isLocked() && hasNext) { fadeOut(); clip.swap(next); next.reset(); hasNext = false; if (nextPlays) start(0.0, 1.f); }      // never the last owner: `keep` still holds the clip
+        if (l.isLocked() && hasNext) { fadeOut(); clip.swap(next); next.reset(); hasNext = false; if (nextPlays) start(0.0, 1.f, nextAt); }      // never the last owner: `keep` still holds the clip
         if (wantStop.exchange(false)) fadeOut();
-        if (wantPlay.exchange(false)) start(0.0, 1.f);
+        if (wantPlay.exchange(false)) start(0.0, 1.f, wantAt.load());
     }
     void noteOn(int note, float velocity) { start(note - 60.0, 0.2f + 0.8f * velocity); heldNote = note; }
     void noteOff(int note) { if (note == heldNote) { heldNote = -1; if (loop.load()) fadeOut(); } }       // a one shot rings out, a loop stops with the key
@@ -57,21 +57,23 @@ public:
             {
                 if (v->pos >= len) { if (! round) { v->clip.reset(); break; } v->pos = std::fmod(v->pos, (double) len); }
                 float x, y; read(a, b, len, v->pos, step, round, x, y); l[i] += x * v->gain * v->env; r[i] += y * v->gain * v->env; v->pos += step;
+                if (v->rise > 0.f && (v->env += v->rise) >= 1.f) { v->env = 1.f; v->rise = 0.f; }
                 if (v->fall > 0.f && (v->env -= v->fall) <= 0.f) { v->clip.reset(); break; }
             }
         }
         playing = now.clip != nullptr; seconds = now.clip ? now.pos / now.clip->rate : 0.0;
     }
 private:
-    struct Voice { ClipPtr clip; double pos = 0, semis = 0; float gain = 1, env = 1, fall = 0; };
+    struct Voice { ClipPtr clip; double pos = 0, semis = 0; float gain = 1, env = 1, fall = 0, rise = 0; };
     static constexpr int kCross = 16, kRes = 256; static constexpr double kBeta = 9.0;
     std::array<float, (size_t) (kCross * kRes + 2)> table {};
     Voice now, old; ClipPtr clip, next; bool hasNext = false, nextPlays = false; juce::SpinLock handover; std::mutex keepLock; std::vector<ClipPtr> keep;
-    std::atomic<bool> wantPlay { false }, wantStop { false }; double fs = 44100.0; int heldNote = -1;
+    std::atomic<bool> wantPlay { false }, wantStop { false }; std::atomic<double> wantAt { 0.0 }; double nextAt = 0.0; double fs = 44100.0; int heldNote = -1;
 
     static double bessel(double x) { double s = 1, t = 1; for (int k = 1; k < 40; ++k) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; }
-    void fadeOut() { if (now.clip) { old = now; old.fall = old.fall > 0 ? old.fall : (float) (1.0 / (0.005 * fs)); } now = {}; }      // 5 ms: no click
-    void start(double semis, float gain) { fadeOut(); heldNote = -1; if (clip && clip->audio.getNumSamples() > 0) { now.clip = clip; now.semis = semis; now.gain = gain; } }
+    void fadeOut() { if (now.clip) { old = now; old.rise = 0.f; old.fall = old.fall > 0 ? old.fall : (float) (1.0 / (0.005 * fs)); } now = {}; }      // 5 ms: no click
+    void start(double semis, float gain, double at = 0.0) { fadeOut(); heldNote = -1; if (clip && clip->audio.getNumSamples() > 0) { now.clip = clip; now.semis = semis; now.gain = gain; if (at > 0.0) { now.pos = std::min(at * clip->rate, clip->audio.getNumSamples() - 1.0); now.pos = std::floor(now.pos); now.env = 0.f; now.rise = (float) (1.0 / (0.005 * fs)); } }      // from the middle: a 5 ms fade in, no click
+        }
     void read(const float* a, const float* b, int len, double pos, double step, bool round, float& x, float& y) const
     {
         const int i0 = (int) pos; if (step == 1.0 && pos == (double) i0) { x = a[i0]; y = b[i0]; return; }

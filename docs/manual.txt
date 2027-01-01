@@ -30,6 +30,15 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 # Stems
 - If stem files sit next to a loop (names like Loop_drums, Loop_bass, or a Loop stems folder), they are listed under the selected loop. CATalog does not split audio into stems.
 
+# Doubles
+- The Doubles tab finds folders and sounds you have more than once. It compares what is in the files, so other names do not fool it, and a folder is only a double when everything in it, presets included, is also somewhere else.
+- First press My projects and pick the folder with your songs. CATalog reads Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic and Reaper projects, and the racks and kits inside your packs, and keeps the copies they use. It never changes a project.
+- Press Look for doubles. The first time can take long; what was compared is remembered.
+- Every copy has its own player. In a folder, the arrows move all its copies to the same sound, so you can compare them.
+- Keep or Remove: click to switch. One copy of every sound always stays. STAYS means that folder holds more than the other one. Keep everything sets all to Keep, so you can mark only a few.
+- Move them out puts the marked copies in the folder Removed by CATalog, on the same drive. Nothing is deleted. Open a few songs, and then put things back or delete them for good in Removed. If your samples sync with a cloud, a move and a delete happen there too.
+- Same name shows files that only share a name and sound different. They are never removed.
+
 # About and updates
 - About & Support shows the version, and has buttons for updates, the source code and Ko-fi. They open in your browser; CATalog never goes online by itself.
 - Open Gear Updater needs Studio 87 Gear Updater, from github.com/SpeakingColors/gearupdater/releases.

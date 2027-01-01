@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(catalog VERSION 0.3.0 LANGUAGES C CXX)
+project(catalog VERSION 0.4.0 LANGUAGES C CXX)
 
 include(FetchContent)
 FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git

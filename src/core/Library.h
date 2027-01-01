@@ -275,7 +275,7 @@ private:
             if (ec) { if (progress) ++progress->unread; break; }
             std::error_code fe; const std::string leaf = utf8(it->path().filename());
             if (it->is_directory(fe) && !it->is_symlink(fe)) {
-                if (leaf == "__MACOSX") continue; const std::string p = utf8(it->path()); bool own = false; for (auto& r : bankNames) own = own || (withBank && r.first == p);      // you added this one by itself: it is read there
+                if (leaf == "__MACOSX" || leaf == "Removed by CATalog") continue; const std::string p = utf8(it->path()); bool own = false; for (auto& r : bankNames) own = own || (withBank && r.first == p);      // you added this one by itself: it is read there
                 if (!own) todo.push_back({ it->path(), 0.0 }); continue;
             }
             if (!isAudioFile(utf8(it->path().extension())) || leaf.compare(0, 2, "._") == 0 || !it->is_regular_file(fe)) continue;      // "._kick.wav" is Mac clutter, not a sound

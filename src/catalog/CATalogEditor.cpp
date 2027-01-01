@@ -1,7 +1,7 @@
-// CATalog window, built from docs/mockup/catalog.html: header, two tabs (Library, Stems), folder and tag lists, type chips, search
+// CATalog window, built from docs/mockup/catalog.html: header, three tabs (Library, Stems, Doubles), folder and tag lists, type chips, search
 // and filters, the sample table, and the preview panel (waveform, spectrum, play, loop, auto-play, pitch, volume, tempo sync, level meter,
 // type, tags, favourite, rating, drag to the DAW). Fixed aspect ratio, resizable from every corner and edge, wood cheeks.
-// Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), Add files, the Doubles and Missing samples tabs.
+// Not built yet (see ROADMAP): send to SupurrSaw, saved searches (the preset bar), Add files, the Missing samples tab.
 #include "S87Ui.h"
 #include "BrandHead.h"
 #include "CATalog.h"
@@ -186,6 +186,133 @@ private:
     std::vector<std::pair<juce::Rectangle<int>, String>> rects;
 };
 
+// Doubles tab: folders and sounds you have more than once, a player on every copy, Keep or Remove, and what was removed. Built from the Doubles page in docs/mockup/catalog.html.
+class DoublesPane : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit DoublesPane(CATalogProcessor& p) : proc(p) { setWantsKeyboardFocus(false); }
+    std::function<void()> onAddProjects; std::function<void(const String&)> onHeard; std::function<void(const String& title, const String& text, const String& yes, std::function<void()>)> ask;
+    int kind = 0, page = 0;                       // 0 folders, 1 sounds, 2 same name, 3 removed
+    void changed() { auto n = pages(); page = juce::jlimit(0, juce::jmax(0, (int) n.size() - 1), page); repaint(); }
+    void tick()
+    {
+        const bool on = proc.auditionPlaying(); const double s = proc.auditionSeconds(); if (key.isNotEmpty() && ! waiting) { if (on && ! held) at[key] = s; else if (! on && wasOn) at[key] = held ? at[key] : 0.0; } if (on) waiting = false; else if (waiting && juce::Time::getMillisecondCounter() - asked > 4000) waiting = false;
+        const auto w = proc.doublesWork(); if (on || on != wasOn || w.on || w.on != wasWork || juce::Time::getMillisecondCounter() - lastPaint > 600) repaint(); wasOn = on; wasWork = w.on;
+    }
+    String getTooltip() override { const auto p = getMouseXYRelative(); for (size_t i = hots.size(); i-- > 0;) if (hots[i].r.contains(p)) return hots[i].tip; return {}; }
+    void mouseMove(const juce::MouseEvent& e) override { int o = -1; for (size_t i = 0; i < hots.size(); ++i) if (hots[i].r.contains(e.getPosition())) o = (int) i; setMouseCursor(o >= 0 ? (hots[(size_t) o].drag ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::PointingHandCursor) : juce::MouseCursor::NormalCursor); if (o != over) { over = o; repaint(); } }
+    void mouseExit(const juce::MouseEvent&) override { over = -1; repaint(); }
+    void mouseDown(const juce::MouseEvent& e) override { dragging = {}; for (auto& h : hots) if (h.drag && h.r.contains(e.getPosition())) { dragging = h; dragPlayed = playing(h.key); if (dragPlayed) { held = true; proc.hush(); } } mouseDrag(e); }
+    void mouseDrag(const juce::MouseEvent& e) override { if (dragging.drag) { at[dragging.key] = juce::jlimit(0.0, 0.999, (e.x - dragging.r.getX()) / (double) dragging.r.getWidth()) * dragging.len; repaint(); } }
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (dragging.drag) { const auto h = dragging; dragging = {}; if (dragPlayed || proc.autoPlay) play(h.key, h.path, at[h.key]); return; }
+        for (size_t i = hots.size(); i-- > 0;) if (! hots[i].drag && hots[i].r.contains(e.getPosition())) { auto f = hots[i].fn; if (f) f(); repaint(); return; }
+    }
+    void mouseDoubleClick(const juce::MouseEvent& e) override { for (auto& h : hots) if (h.twice && h.r.contains(e.getPosition())) { h.twice(); repaint(); return; } }
+    void mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& d) override { if (std::fabs(d.deltaY) < 0.01f || e.eventTime.toMilliseconds() - lastWheel < 180) return; lastWheel = e.eventTime.toMilliseconds(); turn(d.deltaY < 0 ? 1 : -1); }
+    void paint(Graphics& g) override
+    {
+        lastPaint = juce::Time::getMillisecondCounter(); hots.clear(); g.fillAll(kBg); const auto work = proc.doublesWork(); const auto& R = proc.doubles; const int W = getWidth(), H = getHeight(); const bool ready = proc.doublesReady();
+        // header
+        button(g, { 0, 0, 112, 34 }, work.on ? "Stop" : ready ? "Look again" : "Look for doubles", ! work.on, work.on ? "Stop. What was compared is remembered." : "Looks through your library in the background and compares what is in the files, not their names. What was compared is remembered, so the next time is quick.", [this, on = work.on] { if (on) proc.stopDoubles(); else proc.findDoubles(); });
+        button(g, { 120, 0, 104, 34 }, "My projects", false, "Pick the folder with your songs: Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic or Reaper. CATalog reads which sounds they use, so those copies stay. It never changes a project.", [this] { if (onAddProjects) onAddProjects(); });
+        const char* names[] = { "Folders twice", "Sounds twice", "Same name", "Removed" }; const char* tips[] = { "Whole folders you have more than once, also under another name.", "Single sounds you have more than once, outside those folders.", "Files with the same name that sound different. Shown so you can be sure: they are never removed.", "Everything CATalog took out. Put it back with one click." };
+        const size_t count[] = { R.folders.size(), R.sounds.size(), R.names.size(), proc.gone.size() }; int x = 232; for (int i = 0; i < 4; ++i) { const String t = String(names[i]).toUpperCase(), n = String(countWords((long long) count[i])) + (i == 2 && R.manyNames ? "+" : ""); const int w = juce::roundToInt(juce::GlyphArrangement::getStringWidth(sans(13.f, true), t) + juce::GlyphArrangement::getStringWidth(mono(12.f), n)) + 26; const juce::Rectangle<int> r(x, 0, w, 34);
+            g.setColour(kind == i ? Colour(kSelBg) : Colour(hot(r) ? kBtnHi : kBtn)); g.fillRect(r); g.setColour(kind == i ? kSelEdge : kLine); g.drawRect(r, 1); g.setColour(kind == i ? kSelText : kText); g.setFont(sans(13.f, true)); g.drawText(t, r.reduced(9, 0), juce::Justification::centredLeft); g.setColour(kAcc); g.setFont(mono(12.f)); g.drawText(n, r.reduced(9, 0), juce::Justification::centredRight);
+            add(r, tips[i], [this, i] { kind = i; page = 0; }); x += w - 1; }
+        const auto P = pages(); page = juce::jlimit(0, juce::jmax(0, (int) P.size() - 1), page);
+        if (P.size() > 1) { button(g, { W - 128, 0, 30, 34 }, "<", false, "Previous page. The mouse wheel works too.", [this] { turn(-1); }); button(g, { W - 30, 0, 30, 34 }, ">", false, "Next page. The mouse wheel works too.", [this] { turn(1); }); g.setColour(kText); g.setFont(mono(11.f)); g.drawFittedText(String(page + 1) + " / " + String((int) P.size()), W - 97, 0, 66, 34, juce::Justification::centred, 1, 0.7f); }
+        // one line that says what is safe
+        const juce::Rectangle<int> safe(0, 42, W, 32); g.setColour(kPanel); g.fillRect(safe); const bool noSongs = R.songs == 0; const bool warn = kind < 2 && ready && noSongs; g.setColour(warn ? kGold : kAcc); g.fillRect(safe.withWidth(3)); String s;
+        if (proc.doublesNote.isNotEmpty() && ! work.on) s = proc.doublesNote; else if (kind == 3) s = "Nothing is deleted yet. These copies wait in the folder \"Removed by CATalog\", on the same drive as your sounds."; else if (kind == 2) s = "These are not doubles: they only share a name. Play them to hear the difference.";
+        else if (! ready) s = "Nothing moves until you say so, and one copy of every sound always stays."; else if (noSongs) s = "No songs were read yet. Click My projects first, so CATalog can keep the sounds your songs use."; else s = "Sounds your songs use are kept. " + String(countWords(R.projects)) + " projects and " + String(countWords(R.racks)) + " racks and kits were read" + (R.unread > 0 ? ", " + String(R.unread) + " could not be read." : ".");
+        g.setColour(proc.doublesBad && proc.doublesNote.isNotEmpty() && ! work.on ? kGold : kText); g.setFont(sans(14.f)); g.drawFittedText(s, safe.reduced(12, 0), juce::Justification::centredLeft, 1, 0.8f);
+        if (work.on) { g.setColour(kText); g.setFont(sans(20.f, true)); g.drawText(work.text, 0, 250, W, 30, juce::Justification::centred); if (work.part >= 0) drawBar(g, { 150.f, 296.f, (float) W - 300.f, 12.f }, work.part); g.setColour(kDim); g.setFont(sans(14.f)); g.drawText("You can go on working in the Library meanwhile.", 0, 320, W, 22, juce::Justification::centred); return; }
+        if (kind != 3 && ! ready) { big(g, "Find what you have twice", "CATalog compares the sounds themselves, so other names do not fool it. Then you listen, and choose what stays.", "1. My projects: pick the folder with your songs.   2. Look for doubles."); return; }
+        if (P.empty()) { big(g, kind == 3 ? "Nothing was removed" : kind == 2 ? "No files that only share a name" : "No doubles left here", "", ""); return; }
+        int y = kTop; for (auto& b : P[(size_t) page]) { if (kind == 3) { paintGone(g, b.group, y); y += 54; } else y = paintGroup(g, b, y); }
+        // what happens next
+        const juce::Rectangle<int> bar(0, H - 46, W, 46); if (kind == 2) return; g.setColour(kPanel); g.fillRoundedRectangle(bar.toFloat(), 4.f); g.setColour(kLine); g.drawRoundedRectangle(bar.toFloat().reduced(0.5f), 4.f, 1.f); g.setFont(sans(15.f));
+        if (kind == 3) { double all = 0; for (auto& o : proc.gone) all += o.bytes; g.setColour(kText); g.drawText("Open a few songs first. " + String(sizeWords(all)) + " comes back when you delete them.", bar.reduced(12, 0), juce::Justification::centredLeft);
+            button(g, { W - 340, H - 40, 170, 34 }, "Put everything back", false, "Puts everything back where it was.", [this] { proc.putBack(-1); }); button(g, { W - 162, H - 40, 156, 34 }, "Delete for good...", false, "Deletes these copies for good. CATalog asks first.", [this, all] { if (ask) ask("Delete for good?", String(countWords((long long) proc.gone.size())) + " copies, " + String(sizeWords(all)) + ", will be deleted. This cannot be undone. The copy you kept of each one stays.\n\nIf this folder syncs with a cloud, they are deleted there too.", "Delete", [this] { proc.deleteGone(); }); }, true); return; }
+        int n = 0; double won = 0; for (auto& q : kind == 0 ? R.folders : R.sounds) for (auto& c : q.copies) if (! c.keep) { ++n; won += q.bytes; }
+        g.setColour(n ? kText : kDim); g.drawText(n ? String(countWords(n)) + (kind == 0 ? (n == 1 ? " folder" : " folders") : (n == 1 ? " sound" : " sounds")) + " marked Remove on all pages, " + String(sizeWords(won)) + " to win back" : String("Nothing is marked Remove."), bar.reduced(12, 0), juce::Justification::centredLeft);
+        if (n) { button(g, { W - 310, H - 40, 150, 34 }, "Keep everything", false, "Sets all of them to Keep, so you can mark only the ones you want gone.", [this] { for (auto& q : kind == 0 ? proc.doubles.folders : proc.doubles.sounds) for (auto& c : q.copies) c.keep = true; });
+            button(g, { W - 152, H - 40, 146, 34 }, "Move them out...", true, "Moves the marked copies to the folder Removed by CATalog. You can put them back.", [this, n, won, noSongs] { if (ask) ask("Move " + String(countWords(n)) + (kind == 0 ? (n == 1 ? " folder?" : " folders?") : (n == 1 ? " sound?" : " sounds?")), String(noSongs ? "CATalog did not read any songs yet, so it cannot know if one of them uses these copies.\n\n" : "") + String(sizeWords(won)) + " moves to the folder \"Removed by CATalog\", on the same drive. Nothing is deleted, and you can put everything back in the Removed tab. The space comes back when you delete them there.", "Move them out", [this] { stop(); proc.moveOut(kind == 0); page = 0; }); }); }
+    }
+    // for the tests: what a click would do
+    bool clickText(const String& t) { createComponentSnapshot(getLocalBounds()); for (auto& h : hots) if (h.name == t && h.fn) { auto f = h.fn; f(); return true; } return false; }
+private:
+    struct Hot { juce::Rectangle<int> r; String tip, name; std::function<void()> fn, twice; bool drag = false; String key, path; double len = 0; }; struct Block { int group, from, to; };
+    static constexpr int kTop = 82, kHead = 30, kRow = 54, kGap = 8;
+    CATalogProcessor& proc; std::vector<Hot> hots; int over = -1; std::map<String, double> at; std::map<String, int> nth; String key; bool wasOn = false, wasWork = false, waiting = false, held = false, dragPlayed = false; Hot dragging; juce::uint32 asked = 0, lastPaint = 0; juce::int64 lastWheel = 0;
+    std::vector<catalog::Doubles::Group>& list() { return kind == 0 ? proc.doubles.folders : kind == 1 ? proc.doubles.sounds : proc.doubles.names; }
+    std::vector<std::vector<Block>> pages()
+    {
+        std::vector<std::vector<Block>> p; const int room = getHeight() - kTop - (kind == 2 ? 4 : 54); if (room < 120) return p; if (kind == 3) { const int per = room / 54; for (int i = 0; i < (int) proc.gone.size(); ++i) { if (i % per == 0) p.emplace_back(); p.back().push_back({ i, 0, 0 }); } return p; }
+        int used = room + 1; const auto& L = list(); for (int i = 0; i < (int) L.size(); ++i) { const int n = (int) L[(size_t) i].copies.size(), most = (room - kHead) / kRow; for (int a = 0; a < n; a += most) { const int b = juce::jmin(n, a + most), h = kHead + (b - a) * kRow + kGap; if (used + h - kGap > room) { p.emplace_back(); used = 0; } p.back().push_back({ i, a, b }); used += h; } } return p;
+    }
+    void turn(int d) { const int n = (int) pages().size(); page = juce::jlimit(0, juce::jmax(0, n - 1), page + d); repaint(); }
+    bool hot(juce::Rectangle<int> r) const { return isMouseOver() && r.contains(getMouseXYRelative()); }
+    void add(juce::Rectangle<int> r, const String& tip, std::function<void()> f, const String& name = {}) { Hot h; h.r = r; h.tip = tip; h.fn = std::move(f); h.name = name; hots.push_back(std::move(h)); }
+    void button(Graphics& g, juce::Rectangle<int> r, const String& t, bool on, const String& tip, std::function<void()> f, bool danger = false)
+    {
+        const auto q = r.toFloat().reduced(0.5f); g.setColour(danger ? Colour(0xff2a0d18) : on ? Colour(kSelBg) : Colour(hot(r) ? kBtnHi : kBtn)); g.fillRoundedRectangle(q, 3.f); g.setColour(danger ? Colour(0xffff4f8f) : on ? Colour(kSelEdge) : Colour(kLine)); g.drawRoundedRectangle(q, 3.f, 1.f);
+        g.setColour(danger ? Colour(0xffff9dc0) : on ? Colour(kSelText) : Colour(kText)); g.setFont(sans(13.f, true)); g.drawFittedText(t.toUpperCase(), r, juce::Justification::centred, 1); add(r, tip, std::move(f), t);
+    }
+    void big(Graphics& g, const String& a, const String& b, const String& c) { g.setColour(kText); g.setFont(sans(26.f, true)); g.drawText(a, 0, 230, getWidth(), 36, juce::Justification::centred); g.setColour(kAcc); g.setFont(sans(17.f)); g.drawFittedText(b, 120, 274, getWidth() - 240, 48, juce::Justification::centredTop, 2); g.setColour(kDim); g.setFont(sans(15.f)); g.drawText(c, 0, 332, getWidth(), 24, juce::Justification::centred); }
+    bool playing(const String& k) const { return key == k && (proc.auditionPlaying() || waiting); }
+    void stop() { held = false; waiting = false; if (key.isNotEmpty()) at[key] = 0; proc.hush(); }
+    void play(const String& k, const String& path, double from) { key = k; waiting = true; held = false; asked = juce::Time::getMillisecondCounter(); wasOn = false; at[k] = from; proc.listen(path, from); if (onHeard) onHeard(path); }
+    static String clock(double s) { const int m = (int) (s / 60); const double r = s - m * 60; return String(m) + ":" + (r < 10 ? "0" : "") + String(r, 1); }
+    void icon(Graphics& g, juce::Rectangle<int> r, int k) { const auto q = r.toFloat().withSizeKeepingCentre(12.f, 12.f); const float x = q.getX(), y = q.getY(); juce::Path p; g.setColour(hot(r) ? kSelText : kText);
+        if (k == 0) { p.addRectangle(x, y, 2.5f, 12.f); p.addTriangle(x + 12, y, x + 12, y + 12, x + 3.5f, y + 6); } else if (k == 1) p.addTriangle(x + 1, y, x + 1, y + 12, x + 11.5f, y + 6); else if (k == 2) { p.addRectangle(x + 1, y, 3.6f, 12.f); p.addRectangle(x + 7.4f, y, 3.6f, 12.f); } else if (k == 3) p.addRectangle(x + 1, y + 1, 10.f, 10.f); else { p.addRectangle(x + 9.5f, y, 2.5f, 12.f); p.addTriangle(x, y, x, y + 12, x + 8.5f, y + 6); } g.fillPath(p); }
+    void player(Graphics& g, juce::Rectangle<int> r, const String& k, const String& path, int groupIndex, bool folder)
+    {
+        const auto& w = proc.waveOf(path); const double len = w.seconds, pos = juce::jlimit(0.0, juce::jmax(0.0, len), at[k]); const bool on = playing(k); const int by = r.getCentreY() - 16;
+        auto step = [this, groupIndex, folder, k, path, len](int d) { if (! folder) { const double j = juce::jlimit(0.05, 5.0, len * 0.1), to = juce::jlimit(0.0, juce::jmax(0.0, len * 0.999), at[k] + d * j); if (playing(k)) play(k, path, to); else at[k] = to; return; }
+            auto& gr = list()[(size_t) groupIndex]; const String id(gr.copies[0].path); int most = 0; for (auto& c : gr.copies) most = juce::jmax(most, (int) c.sounds.size()); if (most == 0) return; nth[id] = (nth[id] + d + most) % most; bool was = false; int which = 0; for (size_t c = 0; c < gr.copies.size(); ++c) { const auto ck = keyOf(gr, (int) c); if (playing(ck)) { was = true; which = (int) c; } at[ck] = 0; if (ck == k && ! was) which = (int) c; } if (was || proc.autoPlay) { const auto& so = gr.copies[(size_t) which].sounds; if (! so.empty()) play(keyOf(gr, which), String(so[(size_t) (nth[id] % (int) so.size())]), 0); } };
+        const juce::Rectangle<int> b[4] = { { r.getX(), by, 30, 32 }, { r.getX() + 33, by, 30, 32 }, { r.getX() + 66, by, 30, 32 }, { r.getX() + 99, by, 30, 32 } }; for (int i = 0; i < 4; ++i) { const auto q = b[i].toFloat().reduced(0.5f); g.setColour(hot(b[i]) ? kBtnHi : kBtn); g.fillRoundedRectangle(q, 3.f); g.setColour(i == 1 && on ? kAcc : kLine); g.drawRoundedRectangle(q, 3.f, 1.f); icon(g, b[i], i == 1 ? (on ? 2 : 1) : i == 2 ? 3 : i == 3 ? 4 : 0); }
+        add(b[0], folder ? "The sound before this one. Every copy of this folder moves along, so you compare the same sound." : "Jump back a little. Double click: back to the start.", [step] { step(-1); }); if (! folder) hots.back().twice = [this, k, path] { if (playing(k)) play(k, path, 0); else at[k] = 0; };
+        add(b[1], "Play this copy from where the line is. Click again to pause.", [this, k, path, len] { if (playing(k)) { if (proc.auditionPlaying()) at[k] = proc.auditionSeconds(); held = true; waiting = false; wasOn = false; proc.hush(); } else play(k, path, at[k] >= len * 0.995 ? 0.0 : at[k]); }, "play:" + path); add(b[2], "Stop and go back to the start.", [this, k] { if (playing(k)) stop(); at[k] = 0; }); add(b[3], folder ? "The next sound in this folder." : "Jump forward a little.", [step] { step(1); });
+        const juce::Rectangle<int> v(r.getX() + 136, r.getY() + 5, r.getWidth() - 136 - 96, r.getHeight() - 10); g.setColour(kDisp); g.fillRoundedRectangle(v.toFloat(), 3.f); const auto in = v.reduced(1); const float mid = (float) in.getCentreY(), amp = in.getHeight() * 0.46f; const double part = len > 0 ? pos / len : 0;
+        if (! w.peaks.empty()) for (int i = 0; i < in.getWidth(); ++i) { const float h = juce::jmax(0.5f, juce::jmin(1.f, w.peaks[(size_t) (i * (int) w.peaks.size() / in.getWidth())]) * amp); g.setColour((double) i / in.getWidth() < part ? Colour(kAcc) : kAcc.withAlpha(0.42f)); g.fillRect((float) (in.getX() + i), mid - h, 1.f, 2 * h); } else { g.setColour(kDim); g.setFont(sans(12.f)); g.drawText(w.ready ? "this file cannot be played" : "...", in, juce::Justification::centred); }
+        if (part > 0) { g.setColour(juce::Colours::white); g.fillRect((float) in.getX() + (float) part * (float) in.getWidth() - 1.f, (float) in.getY(), 2.f, (float) in.getHeight()); } g.setColour(on ? kAcc : kLine); g.drawRoundedRectangle(v.toFloat().reduced(0.5f), 3.f, 1.f);
+        if (folder) { const auto n = juce::File(path).getFileName(); const auto f = sans(11.5f); const int nw = juce::jmin(v.getWidth() - 8, juce::roundToInt(juce::GlyphArrangement::getStringWidth(f, n)) + 8); g.setColour(Colour(0xb0000000)); g.fillRect(v.getX() + 3, v.getY() + 2, nw, 15); g.setColour(kText); g.setFont(f); g.drawText(n, v.getX() + 7, v.getY() + 2, nw - 6, 15, juce::Justification::centredLeft, true); }
+        Hot h; h.r = v; h.tip = "Click or drag to listen from any spot."; h.drag = true; h.key = k; h.path = path; h.len = len; hots.push_back(h); g.setFont(mono(10.5f)); g.setColour(on ? kGold : kDim); g.drawText(clock(pos) + " / " + clock(len), v.getRight() + 2, r.getY(), 94, r.getHeight(), juce::Justification::centredRight);
+    }
+    static String keyOf(const catalog::Doubles::Group& g, int c) { return String(g.copies[(size_t) c].path); }
+    int paintGroup(Graphics& g, const Block& b, int y)
+    {
+        auto& q = list()[(size_t) b.group]; const int W = getWidth(), h = kHead + (b.to - b.from) * kRow; const juce::Rectangle<int> r(0, y, W, h); g.setColour(kField); g.fillRoundedRectangle(r.toFloat(), 4.f); g.setColour(kLine); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 4.f, 1.f); g.drawHorizontalLine(y + kHead - 1, 1.f, (float) W - 1);
+        const auto f = sans(15.f, true); const String t(q.title); const int tw = juce::jmin(360, juce::roundToInt(juce::GlyphArrangement::getStringWidth(f, t)) + 4); g.setColour(kText); g.setFont(f); g.drawText(t, 12, y, tw, kHead, juce::Justification::centredLeft, true); g.setColour(kDim); g.setFont(sans(13.f)); g.drawText(String(q.why), 24 + tw, y, W - tw - 130, kHead, juce::Justification::centredLeft, true); if (kind != 2) { g.setColour(kGold); g.setFont(mono(12.f)); g.drawText(String(sizeWords(q.bytes)) + (q.copies.size() > 2 ? " each" : ""), W - 110, y, 98, kHead, juce::Justification::centredRight); }
+        y += kHead; const int pw = 452;
+        for (int i = b.from; i < b.to; ++i, y += kRow)
+        {
+            auto& c = q.copies[(size_t) i]; if (i > b.from) { g.setColour(kLine.withAlpha(0.5f)); g.drawHorizontalLine(y, 1.f, (float) W - 1); } const juce::Rectangle<int> kb(12, y + 13, 76, 28);
+            if (kind == 2) { g.setColour(kDim); g.setFont(sans(13.f)); g.drawText("different", kb, juce::Justification::centredLeft); }
+            else if (c.fixed) { g.setColour(kAcc); g.setFont(sans(13.f, true)); g.drawText("STAYS", kb, juce::Justification::centred); add(kb, "This one has more in it than the other, so it always stays."  , {}); }
+            else button(g, kb, c.keep ? "Keep" : "Remove", c.keep, c.keep ? "This copy stays. Click to mark it Remove. One copy always stays." : "This copy moves out when you click Move them out. Click to keep it.", [this, gi = b.group, i] { toggle(gi, i); }, ! c.keep);
+            const int tx = 100, w = W - tx - pw - 22; g.setColour(kText); g.setFont(sans(14.f)); g.drawText(String(c.name), tx, y + 4, w, 17, juce::Justification::centredLeft, true); g.setColour(kDim); g.setFont(sans(12.f)); g.drawText("in " + String(c.in), tx, y + 20, w, 15, juce::Justification::centredLeft, true);
+            g.setColour(c.used ? kAcc : c.rack ? kGold : kDim); g.drawText(c.used ? "used in " + String(c.used) + (c.used == 1 ? " project or rack" : " projects or racks") : c.rack ? String("belongs to a kit beside it") : String("not used in a project"), tx, y + 34, w, 15, juce::Justification::centredLeft, true); add({ tx, y + 2, w, kRow - 4 }, String(c.path), {});
+            String path(c.path); if (kind == 0) { if (c.sounds.empty()) continue; path = String(c.sounds[(size_t) (nth[String(q.copies[0].path)] % (int) c.sounds.size())]); } player(g, { W - pw - 10, y, pw, kRow }, keyOf(q, i), path, b.group, kind == 0);
+        }
+        return y + kGap;
+    }
+    void paintGone(Graphics& g, int i, int y)
+    {
+        const auto& o = proc.gone[(size_t) i]; const int W = getWidth(); const juce::Rectangle<int> r(0, y, W, 46); g.setColour(kField); g.fillRoundedRectangle(r.toFloat(), 4.f); g.setColour(kLine); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 4.f, 1.f); button(g, { 12, y + 8, 90, 30 }, "Put back", false, "Moves it back to exactly where it was.", [this, i] { proc.putBack(i); });
+        g.setColour(kText); g.setFont(sans(14.f)); g.drawText(juce::File(o.from).getFileName() + "   in " + juce::File(o.from).getParentDirectory().getFullPathName(), 116, y + 5, W - 230, 18, juce::Justification::centredLeft, true); g.setColour(kDim); g.setFont(sans(12.f)); g.drawText("The copy you kept: " + o.kept, 116, y + 24, W - 230, 16, juce::Justification::centredLeft, true); g.setColour(kGold); g.setFont(mono(12.f)); g.drawText(String(sizeWords(o.bytes)), W - 110, y, 98, 46, juce::Justification::centredRight);
+    }
+    void toggle(int gi, int i)
+    {
+        auto& q = list()[(size_t) gi]; auto& c = q.copies[(size_t) i]; if (! c.keep) { c.keep = true; return; } int kept = 0; for (auto& k : q.copies) kept += k.keep; if (kept < 2) { if (ask) ask("One copy stays", "This is the last copy marked Keep. Mark another one Keep first.", {}, {}); return; }
+        auto off = [this, gi, i] { auto& k = list()[(size_t) gi].copies[(size_t) i]; k.keep = false; proc.markAgain(); if (k.keep && ask) ask("This one has to stay", "Some of its sounds are in no other copy that stays, because of something else you marked Remove.", {}, {}); repaint(); };
+        if (c.used || c.rack) { if (ask) ask(c.used ? "A project uses this copy" : "A kit belongs to this copy", c.used ? String(c.used) + (c.used == 1 ? " project or rack looks" : " projects or racks look") + " for the sounds in this place. If you move this copy out, it will ask where the samples went." : String("There is a sampler kit beside this folder that CATalog cannot read. It probably plays these sounds from here."), "Remove anyway", off); return; } off();
+    }
+};
+
 // Guide, Settings and About open inside the window, in the window's own look. Click beside the card or press Escape to close it.
 class Card : public juce::Component
 {
@@ -227,9 +354,12 @@ public:
     {
         setLookAndFeel(&laf); addAndMakeVisible(content); content.addAndMakeVisible(body); auto& c = body;
         for (auto* b : { &guide, &settings, &about }) content.addAndMakeVisible(*b);
-        const char* tn[] = { "Library", "Stems" };
-        for (int i = 0; i < 2; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
-        tabs[0]->setToggleState(true, juce::dontSendNotification);
+        const char* tn[] = { "Library", "Stems", "Doubles" };
+        for (int i = 0; i < 3; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
+        tabs[0]->setToggleState(true, juce::dontSendNotification); tabs[2]->setTooltip("Finds folders and sounds you have twice, lets you listen, and tidies up. Nothing is deleted: removed copies go to a folder, and you can put them back.");
+        c.addChildComponent(doublesPane); doublesPane.onAddProjects = [this] { pick("Pick the folder with your songs (subfolders are included)", [this](const juce::File& f) { proc.addProjectFolder(f); doublesPane.repaint(); }); };
+        doublesPane.onHeard = [this](const String& path) { const auto p = path.toStdString(); for (auto& s : proc.library.samples) if (s.path == p) { selRel = s.rel; proc.sampleBpm = (float) s.bpm; stemPlaying = false; updateSelection(); body.repaint(864, 0, kContentW - 864, kBaseH); break; } };
+        doublesPane.ask = [this](const String& title, const String& text, const String& yes, std::function<void()> f) { juce::Component::SafePointer<CATalogEditor> sp(this); auto shut = [sp] { juce::MessageManager::callAsync([sp] { if (sp != nullptr) sp->card.setVisible(false); }); }; Card::Row row { "", text, {}, -1 }; if (yes.isNotEmpty()) row.buttons.push_back({ yes, [f, shut] { f(); shut(); } }); show(title, { row }); };
         for (auto* b : { &importB, &playB, &loopB, &autoB, &syncB, &favB }) c.addAndMakeVisible(*b);
         for (auto* s : { &pitchS, &volS, &bpmS }) { c.addAndMakeVisible(*s); s->setSliderStyle(juce::Slider::RotaryVerticalDrag); s->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0); }
         c.addAndMakeVisible(spectrum); c.addAndMakeVisible(level); c.addAndMakeVisible(stemsPane);
@@ -338,7 +468,7 @@ private:
     CATalogProcessor& proc; s87::SodaLook laf; juce::ComponentBoundsConstrainer constrainer; catui::RenderGate gate;
     struct Content : juce::Component { CATalogEditor& o; explicit Content(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintContent(g); } } content { *this };
     Pill guide { "Guide" }, settings { "Settings" }, about { "About & Support" }, importB { "Import folder" }, playB { "Play" }, loopB { "Loop" }, autoB { "Auto-play" }, syncB { "Sync" }, favB { "Favourite" }, favOnly { "Favourites" };
-    std::unique_ptr<Pill> tabs[2]; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane;
+    std::unique_ptr<Pill> tabs[3]; DoublesPane doublesPane { proc }; int shownDoubles = 0; int tab = 0; juce::Slider pitchS, volS, bpmS; bool bpmTouched = false, settingBpmFromHost = false; SpectrumView spectrum; LevelView level; StemsPane stemsPane;
     struct Body : juce::Component { CATalogEditor& o; explicit Body(CATalogEditor& e) : o(e) {} void paint(Graphics& g) override { o.paintBody(g); } } body { *this };
     struct Table : juce::ListBox      // an empty table says what is going on, in big letters
     {
@@ -372,14 +502,14 @@ private:
     void layout()
     {
         guide.setBounds(794, 20, 90, 34); settings.setBounds(892, 20, 100, 34); about.setBounds(1000, 20, 130, 34);
-        for (int i = 0; i < 2; ++i) tabs[i]->setBounds(14 + i * 558, 90, 554, 32);
+        for (int i = 0; i < 3; ++i) tabs[i]->setBounds(14 + i * 372, 90, 368, 32);
         body.setBounds(0, kBodyY, kContentW, kBaseH - kBodyY);
         const int lx = 14, lw = 230, cx = cx0, cw = 600, rx = 874, rw = 252;
         importB.setBounds(lx, 106, lw, 34);
         folderList.setBounds(lx, 170, lw, 344); tagList.setBounds(lx, 546, lw, 160);
         typeChips.setBounds(cx, 106, cw, 50); search.setBounds(cx, 160, 200, 28); genreBox.setBounds(cx + 208, 160, 110, 28); keyBox.setBounds(cx + 324, 160, 80, 28); sortBox.setBounds(cx + 410, 160, 90, 28); favOnly.setBounds(cx + 506, 160, 94, 28);
         table.setBounds(cx, 226, cw, 480);
-        stemsPane.setBounds(cx, 92, cw, 614);
+        stemsPane.setBounds(cx, 92, cw, 614); doublesPane.setBounds(lx, 92, 844, 642);
         wave.setBounds(rx, 128, rw, 90); playB.setBounds(rx, 226, 72, 30); loopB.setBounds(rx + 78, 226, 64, 30); autoB.setBounds(rx + 148, 226, 104, 30);
         spectrum.setBounds(rx, 262, rw, 62);
         pitchS.setBounds(rx, 332, 44, 44); volS.setBounds(rx + 126, 332, 44, 44); bpmS.setBounds(rx, 384, 44, 44); syncB.setBounds(rx + 126, 392, 80, 30);
@@ -390,7 +520,7 @@ private:
     {
         tab = t; const bool lib = t == 0;
         for (auto* x : std::initializer_list<juce::Component*> { &typeChips, &search, &genreBox, &keyBox, &sortBox, &favOnly, &table }) x->setVisible(lib);
-        stemsPane.setVisible(t == 1); updatePanes(); body.repaint();
+        for (auto* x : std::initializer_list<juce::Component*> { &importB, &folderList, &tagList }) x->setVisible(t != 2); doublesPane.setVisible(t == 2); stemsPane.setVisible(t == 1); updatePanes(); body.repaint();
     }
     // ----- cards and preferences -----
     void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
@@ -406,6 +536,7 @@ private:
     {
         show("Quick guide", { { "Your sounds", "Import folder adds a folder with everything in it. Click a sound to hear it, double click to mark it as a favourite, drag it to your DAW with Drag to DAW.", {}, -1 },
                               { "Find them", "Pick a folder, tags or a type, or type words in the search box: name, tag, key or BPM. Type, BPM and key are guesses; you can correct the type.", {}, -1 },
+                              { "Tidy up", "Doubles finds folders and sounds you have twice. First click My projects and pick your songs, so the sounds they use are kept. Listen, choose Keep or Remove, then move them out. Nothing is deleted until you say so in Removed.", {}, -1 },
                               { "Listen", CATalogProcessor::isEffect ? "The preview is added on top of the track. Pitch and Sync change speed and pitch together, like tape." : "Play, or use your keyboard: C3 is the original pitch. Pitch and Sync change speed and pitch together, like tape.", {}, -1 },
                               { "Window", "Drag any edge or corner to resize it. Double click the wood for the normal size.", {}, -1 } });
     }
@@ -438,11 +569,12 @@ private:
         if (fresh || (dirty && t - lastRefresh > juce::jmax((juce::uint32) 900, refreshCost * 15))) { dirty = false; refresh(); lastRefresh = juce::Time::getMillisecondCounter(); refreshCost = lastRefresh - t; }
         if ((proc.scanning() || bar >= 0) && t - lastCountShown > 250) { lastCountShown = t; makeStatus(); } if (proc.scanning() != wasScanning) { wasScanning = proc.scanning(); refresh(); }
         if (proc.prefs.look != looks::index() || proc.prefs.look != shownLook || proc.prefs.eco != shownEco || proc.prefs.bubbles != shownTips) applyPrefs();      // changed in another CATalog window
+        if (proc.doublesCount != shownDoubles) { shownDoubles = proc.doublesCount; doublesPane.changed(); }
         if (proc.loadFinished()) { String path; const auto c = proc.takeLoaded(path); if (auto* sel = selected()) if (path == String(sel->path)) showWave(c.get()); }
     }
     void tick()                        // meters and lights: only while you can see them
     {
-        const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); }
+        const double pos = proc.auditionPlaying() ? proc.auditionSeconds() : -1.0; if (pos != wave.pos) { wave.pos = pos; wave.repaint(); } if (tab == 2) doublesPane.tick();
         if (!bpmTouched && proc.hostBpmSeen() >= 40.0 && std::fabs(bpmS.getValue() - proc.hostBpmSeen()) > 0.05) { settingBpmFromHost = true; bpmS.setValue(proc.hostBpmSeen(), juce::sendNotificationSync); settingBpmFromHost = false; }
         level.l = proc.levelL(); level.r = proc.levelR(); level.repaint(); const double fsr = proc.getSampleRate(); spectrum.fs = fsr > 0 ? fsr : 44100.0; spectrum.tickUpdate();
     }
@@ -509,7 +641,7 @@ private:
     void paintBody(Graphics& g)
     {
         auto lab = [&](const String& t, int x, int y) { g.setColour(kDim); g.setFont(sans(12.f, true)); g.drawText(t, x, y, 260, 16, juce::Justification::left); };
-        lab("IMPORT", 14, 88); lab("FOLDERS", 14, 150); lab("TAGS", 14, 526);
+        if (tab != 2) { lab("IMPORT", 14, 88); lab("FOLDERS", 14, 150); lab("TAGS", 14, 526); }
         if (tab == 0)
         {
             lab("TYPE", cx0, 88);

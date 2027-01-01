@@ -4,3 +4,5 @@ set -e
 cd "$(dirname "$0")"
 g++ -std=c++17 -O2 -Wall -Wextra -Wno-misleading-indentation -o /tmp/catalog_test test_core.cpp
 /tmp/catalog_test
+g++ -std=c++17 -O2 -Wall -Wextra -Wno-misleading-indentation -pthread -o /tmp/catalog_doubles test_doubles.cpp
+/tmp/catalog_doubles

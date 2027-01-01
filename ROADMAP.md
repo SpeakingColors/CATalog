@@ -10,7 +10,8 @@ Sample manager.
 
 ## Next
 - [x] Four looks, Settings, Guide and About cards, info bubbles; Splice tab removed (v0.3.0)
-- [ ] Doubles page and Missing samples page (mockup approved, to build)
+- [x] Doubles page: folders and sounds twice, a player on every copy, sounds in use are kept, move out, put back (0.4.0; not tried on a real library yet)
+- [ ] Missing samples page (mockup approved, to build)
 - [ ] Try it on a real sample folder; tune the name guesses
 - [ ] Tune type, BPM and key analysis on real sample libraries
 - [x] cat-ui editor v1 (library, filters, preview, drag to the DAW)
