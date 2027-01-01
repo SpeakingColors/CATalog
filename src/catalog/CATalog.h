@@ -69,7 +69,9 @@ public:
     void moveOut(bool folders);                             // the copies marked Remove go to the folder "Removed by CATalog". Nothing is deleted
     void putBack(int which);                                // -1 = all
     void deleteGone();                                      // for good, only what moveOut() put aside
-    void addProjectFolder(const juce::File&);
+    void addProjectFolder(const juce::File&); void removeProjectFolder(const std::string&); juce::StringArray projectsAway();      // folders on the list that are not there now (a drive that is not plugged in)
+    juce::StringArray away; std::vector<std::string> awayFor; double awayAt = 0;
+    bool songsOpen = false, songsNew = false;      // the list is being changed; the songs have to be read again
     void markAgain() { if (dbl) dbl->protect(doubles.folders, doubles.sounds); }
     catalog::Doubles::Result doubles; std::vector<Gone> gone; std::vector<std::string> projectDirs; juce::String doublesNote; bool doublesBad = false; int doublesCount = 0;      // the count goes up when the list changed
     struct Wave { std::vector<float> peaks; double seconds = 0; bool ready = false; };

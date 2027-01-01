@@ -1,5 +1,10 @@
 Free and open source sample manager: scan folders, search, tag, rate and preview. Now an instrument and an effect, plus the standalone app.
 
+**New in v0.4.1: all your project folders**
+- My projects in the Doubles tab is now a list: add one folder for Ableton Live, one for FL Studio, and so on, see them all, and take one off
+- A folder added while CATalog was still reading is no longer skipped
+- CATalog warns you when a folder with songs is on a drive that is not plugged in
+
 **New in v0.4.0: the Doubles tab**
 - Finds folders and sounds you have more than once, by what is in them, not by name
 - Reads your songs first (Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic, Reaper), and the racks and kits in your packs, so the copies they use are kept

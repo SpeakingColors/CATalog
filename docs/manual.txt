@@ -32,7 +32,7 @@ CATalog is a sample manager. Import your sample folders and it finds the type, B
 
 # Doubles
 - The Doubles tab finds folders and sounds you have more than once. It compares what is in the files, so other names do not fool it, and a folder is only a double when everything in it, presets included, is also somewhere else.
-- First press My projects and pick the folder with your songs. CATalog reads Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic and Reaper projects, and the racks and kits inside your packs, and keeps the copies they use. It never changes a project.
+- First press My projects and add the folders with your songs, as many as you have: one for Ableton Live, one for FL Studio, and so on. Take off removes a folder from the list only. CATalog reads Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic and Reaper projects, and the racks and kits inside your packs, and keeps the copies they use. It never changes a project.
 - Press Look for doubles. The first time can take long; what was compared is remembered.
 - Every copy has its own player. In a folder, the arrows move all its copies to the same sound, so you can compare them.
 - Keep or Remove: click to switch. One copy of every sound always stays. STAYS means that folder holds more than the other one. Keep everything sets all to Keep, so you can mark only a few.

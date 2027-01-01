@@ -216,7 +216,7 @@ public:
         lastPaint = juce::Time::getMillisecondCounter(); hots.clear(); g.fillAll(kBg); const auto work = proc.doublesWork(); const auto& R = proc.doubles; const int W = getWidth(), H = getHeight(); const bool ready = proc.doublesReady();
         // header
         button(g, { 0, 0, 112, 34 }, work.on ? "Stop" : ready ? "Look again" : "Look for doubles", ! work.on, work.on ? "Stop. What was compared is remembered." : "Looks through your library in the background and compares what is in the files, not their names. What was compared is remembered, so the next time is quick.", [this, on = work.on] { if (on) proc.stopDoubles(); else proc.findDoubles(); });
-        button(g, { 120, 0, 104, 34 }, "My projects", false, "Pick the folder with your songs: Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic or Reaper. CATalog reads which sounds they use, so those copies stay. It never changes a project.", [this] { if (onAddProjects) onAddProjects(); });
+        button(g, { 120, 0, 104, 34 }, "My projects", false, "The folders with your songs, as many as you like: Ableton Live, Bitwig, FL Studio, Studio One, Cubase, Logic or Reaper. CATalog reads which sounds they use, so those copies stay. It never changes a project.", [this] { if (onAddProjects) onAddProjects(); });
         const char* names[] = { "Folders twice", "Sounds twice", "Same name", "Removed" }; const char* tips[] = { "Whole folders you have more than once, also under another name.", "Single sounds you have more than once, outside those folders.", "Files with the same name that sound different. Shown so you can be sure: they are never removed.", "Everything CATalog took out. Put it back with one click." };
         const size_t count[] = { R.folders.size(), R.sounds.size(), R.names.size(), proc.gone.size() }; int x = 232; for (int i = 0; i < 4; ++i) { const String t = String(names[i]).toUpperCase(), n = String(countWords((long long) count[i])) + (i == 2 && R.manyNames ? "+" : ""); const int w = juce::roundToInt(juce::GlyphArrangement::getStringWidth(sans(13.f, true), t) + juce::GlyphArrangement::getStringWidth(mono(12.f), n)) + 26; const juce::Rectangle<int> r(x, 0, w, 34);
             g.setColour(kind == i ? Colour(kSelBg) : Colour(hot(r) ? kBtnHi : kBtn)); g.fillRect(r); g.setColour(kind == i ? kSelEdge : kLine); g.drawRect(r, 1); g.setColour(kind == i ? kSelText : kText); g.setFont(sans(13.f, true)); g.drawText(t, r.reduced(9, 0), juce::Justification::centredLeft); g.setColour(kAcc); g.setFont(mono(12.f)); g.drawText(n, r.reduced(9, 0), juce::Justification::centredRight);
@@ -224,12 +224,13 @@ public:
         const auto P = pages(); page = juce::jlimit(0, juce::jmax(0, (int) P.size() - 1), page);
         if (P.size() > 1) { button(g, { W - 128, 0, 30, 34 }, "<", false, "Previous page. The mouse wheel works too.", [this] { turn(-1); }); button(g, { W - 30, 0, 30, 34 }, ">", false, "Next page. The mouse wheel works too.", [this] { turn(1); }); g.setColour(kText); g.setFont(mono(11.f)); g.drawFittedText(String(page + 1) + " / " + String((int) P.size()), W - 97, 0, 66, 34, juce::Justification::centred, 1, 0.7f); }
         // one line that says what is safe
-        const juce::Rectangle<int> safe(0, 42, W, 32); g.setColour(kPanel); g.fillRect(safe); const bool noSongs = R.songs == 0; const bool warn = kind < 2 && ready && noSongs; g.setColour(warn ? kGold : kAcc); g.fillRect(safe.withWidth(3)); String s;
+        const juce::Rectangle<int> safe(0, 42, W, 32); g.setColour(kPanel); g.fillRect(safe); const bool noSongs = R.songs == 0; bool gold = false; const bool warn = kind < 2 && ready && noSongs; g.setColour(warn ? kGold : kAcc); g.fillRect(safe.withWidth(3)); String s;
         if (proc.doublesNote.isNotEmpty() && ! work.on) s = proc.doublesNote; else if (kind == 3) s = "Nothing is deleted yet. These copies wait in the folder \"Removed by CATalog\", on the same drive as your sounds."; else if (kind == 2) s = "These are not doubles: they only share a name. Play them to hear the difference.";
+        else if (const auto away = proc.projectsAway(); ! away.isEmpty()) { s = "Not there now: " + juce::File(away[0]).getFileName() + (away.size() > 1 ? " and " + String(away.size() - 1) + " more" : "") + ". CATalog can't see which sounds those songs use. Plug in the drive before you remove anything."; gold = true; }
         else if (! ready) s = "Nothing moves until you say so, and one copy of every sound always stays."; else if (noSongs) s = "No songs were read yet. Click My projects first, so CATalog can keep the sounds your songs use."; else s = "Sounds your songs use are kept. " + String(countWords(R.projects)) + " projects and " + String(countWords(R.racks)) + " racks and kits were read" + (R.unread > 0 ? ", " + String(R.unread) + " could not be read." : ".");
-        g.setColour(proc.doublesBad && proc.doublesNote.isNotEmpty() && ! work.on ? kGold : kText); g.setFont(sans(14.f)); g.drawFittedText(s, safe.reduced(12, 0), juce::Justification::centredLeft, 1, 0.8f);
+        g.setColour(gold || (proc.doublesBad && proc.doublesNote.isNotEmpty() && ! work.on) ? kGold : kText); g.setFont(sans(14.f)); g.drawFittedText(s, safe.reduced(12, 0), juce::Justification::centredLeft, 1, 0.8f);
         if (work.on) { g.setColour(kText); g.setFont(sans(20.f, true)); g.drawText(work.text, 0, 250, W, 30, juce::Justification::centred); if (work.part >= 0) drawBar(g, { 150.f, 296.f, (float) W - 300.f, 12.f }, work.part); g.setColour(kDim); g.setFont(sans(14.f)); g.drawText("You can go on working in the Library meanwhile.", 0, 320, W, 22, juce::Justification::centred); return; }
-        if (kind != 3 && ! ready) { big(g, "Find what you have twice", "CATalog compares the sounds themselves, so other names do not fool it. Then you listen, and choose what stays.", "1. My projects: pick the folder with your songs.   2. Look for doubles."); return; }
+        if (kind != 3 && ! ready) { big(g, "Find what you have twice", "CATalog compares the sounds themselves, so other names do not fool it. Then you listen, and choose what stays.", "1. My projects: add the folders with your songs.   2. Look for doubles."); return; }
         if (P.empty()) { big(g, kind == 3 ? "Nothing was removed" : kind == 2 ? "No files that only share a name" : "No doubles left here", "", ""); return; }
         int y = kTop; for (auto& b : P[(size_t) page]) { if (kind == 3) { paintGone(g, b.group, y); y += 54; } else y = paintGroup(g, b, y); }
         // what happens next
@@ -239,7 +240,7 @@ public:
         int n = 0; double won = 0; for (auto& q : kind == 0 ? R.folders : R.sounds) for (auto& c : q.copies) if (! c.keep) { ++n; won += q.bytes; }
         g.setColour(n ? kText : kDim); g.drawText(n ? String(countWords(n)) + (kind == 0 ? (n == 1 ? " folder" : " folders") : (n == 1 ? " sound" : " sounds")) + " marked Remove on all pages, " + String(sizeWords(won)) + " to win back" : String("Nothing is marked Remove."), bar.reduced(12, 0), juce::Justification::centredLeft);
         if (n) { button(g, { W - 310, H - 40, 150, 34 }, "Keep everything", false, "Sets all of them to Keep, so you can mark only the ones you want gone.", [this] { for (auto& q : kind == 0 ? proc.doubles.folders : proc.doubles.sounds) for (auto& c : q.copies) c.keep = true; });
-            button(g, { W - 152, H - 40, 146, 34 }, "Move them out...", true, "Moves the marked copies to the folder Removed by CATalog. You can put them back.", [this, n, won, noSongs] { if (ask) ask("Move " + String(countWords(n)) + (kind == 0 ? (n == 1 ? " folder?" : " folders?") : (n == 1 ? " sound?" : " sounds?")), String(noSongs ? "CATalog did not read any songs yet, so it cannot know if one of them uses these copies.\n\n" : "") + String(sizeWords(won)) + " moves to the folder \"Removed by CATalog\", on the same drive. Nothing is deleted, and you can put everything back in the Removed tab. The space comes back when you delete them there.", "Move them out", [this] { stop(); proc.moveOut(kind == 0); page = 0; }); }); }
+            button(g, { W - 152, H - 40, 146, 34 }, "Move them out...", true, "Moves the marked copies to the folder Removed by CATalog. You can put them back.", [this, n, won, noSongs] { if (ask) ask("Move " + String(countWords(n)) + (kind == 0 ? (n == 1 ? " folder?" : " folders?") : (n == 1 ? " sound?" : " sounds?")), String(noSongs ? "CATalog did not read any songs yet, so it cannot know if one of them uses these copies.\n\n" : "") + (proc.projectsAway().isEmpty() ? String() : "A folder with songs is not there now, so CATalog cannot see what those songs use.\n\n") + String(sizeWords(won)) + " moves to the folder \"Removed by CATalog\", on the same drive. Nothing is deleted, and you can put everything back in the Removed tab. The space comes back when you delete them there.", "Move them out", [this] { stop(); proc.moveOut(kind == 0); page = 0; }); }); }
     }
     // for the tests: what a click would do
     bool clickText(const String& t) { createComponentSnapshot(getLocalBounds()); for (auto& h : hots) if (h.name == t && h.fn) { auto f = h.fn; f(); return true; } return false; }
@@ -317,7 +318,7 @@ private:
 class Card : public juce::Component
 {
 public:
-    struct Row { String title, text; std::vector<std::pair<String, std::function<void()>>> buttons; int on = -1; };
+    struct Row { String title, text; std::vector<std::pair<String, std::function<void()>>> buttons; int on = -1; bool side = false; };      // side: one line of text with its button at the end, for lists
     String title; std::vector<Row> rows; std::function<void()> onClose;
     Card() { setWantsKeyboardFocus(true); addAndMakeVisible(close); close.onClick = [this] { if (onClose) onClose(); }; }
     void build()
@@ -325,6 +326,7 @@ public:
         pills.clear(); y0.clear(); int y = 58; const int w = 620;
         for (auto& r : rows)
         {
+            if (r.side && ! r.buttons.empty()) { auto p = std::make_unique<Pill>(r.buttons[0].first); const int bw = juce::roundToInt(juce::GlyphArrangement::getStringWidth(sans(13.f, true), r.buttons[0].first.toUpperCase())) + 26; p->setBounds(w - 22 - bw, y, bw, 30); p->onClick = r.buttons[0].second; addAndMakeVisible(*p); pills.push_back(std::move(p)); y0.push_back({ y, w - 54 - bw }); y += 36; continue; }
             int h = 0; if (r.text.isNotEmpty()) { juce::GlyphArrangement ga; ga.addJustifiedText(sans(15.f), r.text, 0, 0, (float) (w - 44), juce::Justification::left); h = juce::roundToInt(ga.getBoundingBox(0, -1, true).getHeight()) + 8; }
             y0.push_back({ y, h }); int by = y + (r.title.isNotEmpty() ? 24 : 0) + h, x = 0;
             for (size_t i = 0; i < r.buttons.size(); ++i) { auto p = std::make_unique<Pill>(r.buttons[i].first); const int bw = juce::roundToInt(juce::GlyphArrangement::getStringWidth(sans(13.f, true), r.buttons[i].first.toUpperCase())) + 26; if (x > 0 && x + bw > w - 44) { x = 0; by += 40; } p->setBounds(22 + x, by, bw, 32); x += bw + 8; p->setToggleState((int) i == r.on, juce::dontSendNotification); p->onClick = r.buttons[i].second; addAndMakeVisible(*p); pills.push_back(std::move(p)); }
@@ -338,7 +340,7 @@ public:
     {
         g.fillAll(Colour(0xa0000000)); g.setColour(kPanel); g.fillRoundedRectangle(box.toFloat(), 6.f); g.setColour(kLine); g.drawRoundedRectangle(box.toFloat().reduced(0.5f), 6.f, 1.f);
         g.setColour(kTitle); g.setFont(sans(23.f, true)); g.drawText(title.toUpperCase(), box.getX() + 22, box.getY() + 14, 500, 30, juce::Justification::left);
-        for (size_t i = 0; i < rows.size() && i < y0.size(); ++i) { int y = box.getY() + y0[i].first; if (rows[i].title.isNotEmpty()) { g.setColour(kAcc); g.setFont(sans(14.f, true)); g.drawText(rows[i].title.toUpperCase(), box.getX() + 22, y, 560, 20, juce::Justification::left); y += 24; }
+        for (size_t i = 0; i < rows.size() && i < y0.size(); ++i) { int y = box.getY() + y0[i].first; if (rows[i].side) { g.setColour(rows[i].on == 0 ? Colour(kGold) : Colour(kText)); g.setFont(sans(15.f)); const String pre = rows[i].on == 0 ? "Not there now: " : ""; String t = pre + rows[i].text; for (int k = 1; k < rows[i].text.length() && juce::GlyphArrangement::getStringWidth(sans(15.f), t) > (float) y0[i].second; ++k) t = pre + "..." + rows[i].text.substring(k); g.drawText(t, box.getX() + 22, y, y0[i].second, 30, juce::Justification::centredLeft); continue; }      // the end of a path says more than its start if (rows[i].title.isNotEmpty()) { g.setColour(kAcc); g.setFont(sans(14.f, true)); g.drawText(rows[i].title.toUpperCase(), box.getX() + 22, y, 560, 20, juce::Justification::left); y += 24; }
             if (rows[i].text.isNotEmpty()) { g.setColour(kText); g.setFont(sans(15.f)); g.drawMultiLineText(rows[i].text, box.getX() + 22, y + 13, box.getWidth() - 44); } }
     }
     void mouseDown(const juce::MouseEvent& e) override { if (! box.contains(e.getPosition()) && onClose) onClose(); }
@@ -357,7 +359,7 @@ public:
         const char* tn[] = { "Library", "Stems", "Doubles" };
         for (int i = 0; i < 3; ++i) { tabs[i] = std::make_unique<Pill>(tn[i]); content.addAndMakeVisible(*tabs[i]); tabs[i]->setRadioGroupId(11); tabs[i]->setClickingTogglesState(true); tabs[i]->onClick = [this, i] { setTab(i); }; }
         tabs[0]->setToggleState(true, juce::dontSendNotification); tabs[2]->setTooltip("Finds folders and sounds you have twice, lets you listen, and tidies up. Nothing is deleted: removed copies go to a folder, and you can put them back.");
-        c.addChildComponent(doublesPane); doublesPane.onAddProjects = [this] { pick("Pick the folder with your songs (subfolders are included)", [this](const juce::File& f) { proc.addProjectFolder(f); doublesPane.repaint(); }); };
+        c.addChildComponent(doublesPane); doublesPane.onAddProjects = [this] { songsAt = 0; songsCard(); };
         doublesPane.onHeard = [this](const String& path) { const auto p = path.toStdString(); for (auto& s : proc.library.samples) if (s.path == p) { selRel = s.rel; proc.sampleBpm = (float) s.bpm; stemPlaying = false; updateSelection(); body.repaint(864, 0, kContentW - 864, kBaseH); break; } };
         doublesPane.ask = [this](const String& title, const String& text, const String& yes, std::function<void()> f) { juce::Component::SafePointer<CATalogEditor> sp(this); auto shut = [sp] { juce::MessageManager::callAsync([sp] { if (sp != nullptr) sp->card.setVisible(false); }); }; Card::Row row { "", text, {}, -1 }; if (yes.isNotEmpty()) row.buttons.push_back({ yes, [f, shut] { f(); shut(); } }); show(title, { row }); };
         for (auto* b : { &importB, &playB, &loopB, &autoB, &syncB, &favB }) c.addAndMakeVisible(*b);
@@ -411,9 +413,9 @@ public:
         if (const char* f = std::getenv("CAT_TOUR_LOAD"))   // documentation tool for the screenshots, never set for users
             juce::Timer::callAfterDelay(1200, [sp = juce::Component::SafePointer<CATalogEditor>(this), path = String(f)] {
                 if (sp == nullptr) return; sp->proc.importFolder(juce::File(path)); juce::Timer::callAfterDelay(4000, [sp] { if (sp != nullptr) { sp->refresh(); sp->table.selectRow(std::min(2, std::max(0, (int) sp->rows.size() - 1))); } }); });
-        content.addChildComponent(card); card.onClose = [this] { card.setVisible(false); }; proc.open(); applyPrefs(); startTimerHz(15); refresh(); setTab(0);
+        content.addChildComponent(card); card.onClose = [this] { card.setVisible(false); proc.songsOpen = false; }; proc.open(); applyPrefs(); startTimerHz(15); refresh(); setTab(0);
     }
-    ~CATalogEditor() override { stopTimer(); setLookAndFeel(nullptr); }
+    ~CATalogEditor() override { proc.songsOpen = false; stopTimer(); setLookAndFeel(nullptr); }
     void paint(Graphics& g) override { g.fillAll(kBg); catui::drawWoodCheeks(g, getLocalBounds(), juce::roundToInt(kCheek * scale())); }
     void resized() override { const float s = scale(); content.setBounds(juce::roundToInt(kCheek * s), 0, kContentW, kBaseH); content.setTransform(juce::AffineTransform::scale(s)); layout(); }
     void mouseDoubleClick(const juce::MouseEvent& e) override { const auto p = e.getEventRelativeTo(this).getPosition(); if (p.x < kCheek * scale() || p.x > getWidth() - kCheek * scale()) setSize(kBaseW, kBaseH); }
@@ -523,7 +525,18 @@ private:
         for (auto* x : std::initializer_list<juce::Component*> { &importB, &folderList, &tagList }) x->setVisible(t != 2); doublesPane.setVisible(t == 2); stemsPane.setVisible(t == 1); updatePanes(); body.repaint();
     }
     // ----- cards and preferences -----
-    void show(const String& title, std::vector<Card::Row> rows) { card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
+    // The list of folders with songs: one for each DAW, or as many as you have.
+    void songsCard()
+    {
+        juce::Component::SafePointer<CATalogEditor> sp(this); const auto later = [sp](std::function<void(CATalogEditor&)> f) { return [sp, f] { juce::MessageManager::callAsync([sp, f] { if (sp != nullptr) f(*sp); }); }; };      // a button never deletes itself while it is being clicked
+        const auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory).getFullPathName(); const auto& L = proc.projectDirs; const int per = 8, n = (int) L.size(); songsAt = juce::jlimit(0, juce::jmax(0, (n - 1) / per), songsAt); std::vector<Card::Row> r;
+        r.push_back({ "", "Add every folder with songs: one for Ableton Live, one for FL Studio, and so on. Subfolders are included. CATalog only reads them, to keep the sounds they use.", {}, -1 });
+        for (int i = songsAt * per; i < juce::jmin(n, (songsAt + 1) * per); ++i) { const String p(L[(size_t) i]); const bool away = ! juce::File(p).isDirectory(); Card::Row q { "", p.startsWith(home) ? "~" + p.substring(home.length()) : p, { { "Take off", later([s = L[(size_t) i]](CATalogEditor& e) { e.proc.removeProjectFolder(s); e.songsCard(); }) } }, away ? 0 : -1 }; q.side = true; r.push_back(std::move(q)); }
+        Card::Row end { "", "", { { "Add a folder", later([](CATalogEditor& e) { e.pick("Pick a folder with songs (subfolders are included)", [p = juce::Component::SafePointer<CATalogEditor>(&e)](const juce::File& f) { if (p == nullptr) return; p->proc.addProjectFolder(f); p->songsAt = 9999; if (p->card.isVisible()) p->songsCard(); }); }) } }, -1 }; if (n > per) end.buttons.push_back({ "Next page (" + String(songsAt + 1) + " of " + String((n - 1) / per + 1) + ")", later([all = (n - 1) / per + 1](CATalogEditor& e) { e.songsAt = (e.songsAt + 1) % all; e.songsCard(); }) }); r.push_back(std::move(end));
+        show("My projects", std::move(r)); proc.songsOpen = true;
+    }
+    int songsAt = 0;
+    void show(const String& title, std::vector<Card::Row> rows) { proc.songsOpen = false; card.title = title; card.rows = std::move(rows); card.rebuilt(); card.setBounds(content.getLocalBounds()); card.build(); card.setVisible(true); card.toFront(true); }
     static void web(const char* url) { juce::URL(url).launchInDefaultBrowser(); }
     void showSettings()
     {

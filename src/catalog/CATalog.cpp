@@ -171,6 +171,7 @@ bool CATalogProcessor::poll()
     if (projectFolder.exchange(false)) { juce::StringArray f; { const std::lock_guard<std::mutex> k(results); f.swapWith(fromProject); } const auto before = wanted.size(); for (auto& p : f) addRoot(juce::File(p)); if (wanted.size() != before) scan(false); }
     std::unique_ptr<DblDone> dd; { const std::lock_guard<std::mutex> k(results); dd = std::move(dblDone); for (auto& w : wavesDone) waves[w.first] = std::move(w.second); wavesDone.clear(); }
     if (dd) { dblOn = false; doublesNote = dd->note; doublesBad = dd->bad; if (dd->found) { dbl = std::move(dd->d); doubles = std::move(dd->r); } if (dd->moved) { gone = dd->gone; scan(true); } ++doublesCount; if (dd->again && dbl) findDoubles(); }
+    if (songsNew && ! songsOpen && dbl && ! dblOn.load()) findDoubles();      // folders with songs were added or taken off
     std::unique_ptr<catalog::Library> lib; std::vector<Heard> ears; std::string sig; bool gotSig = false;
     { const std::lock_guard<std::mutex> k(results); lib = std::move(scanned); ears.swap(heard); if (sigReady) { sig = newSig; gotSig = true; sigReady = false; } }
     if (lib)
@@ -224,6 +225,7 @@ static void namesFrom(const juce::File& f, std::set<std::string>& out)
 }
 void CATalogProcessor::findDoubles()
 {
+    if (dblOn.load()) return; songsNew = false;
     std::vector<std::string> roots; for (auto& r : wanted) if (juce::File(juce::String(r)).isDirectory()) roots.push_back(r); if (roots.empty()) { doublesNote = "Import a folder with sounds first (Library tab)."; doublesBad = true; ++doublesCount; return; }
     auto dirs = projectDirs; const auto cache = dataFile("compared.txt");
     work([this, roots, dirs, cache]
@@ -240,7 +242,10 @@ void CATalogProcessor::findDoubles()
         out->d = std::move(d); out->found = true; return out;
     });
 }
-void CATalogProcessor::addProjectFolder(const juce::File& f) { const auto p = f.getFullPathName().toStdString(); if (! f.isDirectory()) return; if (std::find(projectDirs.begin(), projectDirs.end(), p) == projectDirs.end()) projectDirs.push_back(p); savePrefs(); ++doublesCount; if (dbl) findDoubles(); }
+// The songs are read again when the list is closed, or when the reading that is going on is done: several folders in a row are read once, and none is forgotten.
+void CATalogProcessor::addProjectFolder(const juce::File& f) { const auto p = f.getFullPathName().toStdString(); if (! f.isDirectory() || std::find(projectDirs.begin(), projectDirs.end(), p) != projectDirs.end()) return; projectDirs.push_back(p); songsNew = true; savePrefs(); ++doublesCount; }
+void CATalogProcessor::removeProjectFolder(const std::string& p) { const auto i = std::find(projectDirs.begin(), projectDirs.end(), p); if (i == projectDirs.end()) return; projectDirs.erase(i); songsNew = true; savePrefs(); ++doublesCount; }
+juce::StringArray CATalogProcessor::projectsAway() { const auto t = nowMs(); if (awayFor != projectDirs || t - awayAt > 3000.0) { away.clear(); for (auto& p : projectDirs) if (! juce::File(juce::String(p)).isDirectory()) away.add(juce::String(p)); awayFor = projectDirs; awayAt = t; } return away; }
 // "Removed by CATalog" sits next to your sample folder, or inside it when nothing can be made there (the top of a drive). Always the same drive, so a move takes no time and no space.
 juce::File CATalogProcessor::binFor(const juce::File& f) const
 {
